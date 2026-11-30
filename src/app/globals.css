@@ -1,0 +1,315 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f5f7fa;
+  --ink-primary: #141829;
+  --ink-secondary: #334155;
+  --ink-muted: #475569;
+  --brand-navy: #242464;
+  --brand-navy-dark: #1a1a4e;
+  --brand-cta: #c2590c;
+  --brand-cta-hover: #9e4608;
+  --border-subtle: #dde3ee;
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Fraunces Variable", "Fraunces", "Plus Jakarta Sans Variable", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-label {
+  font-family: var(--font-mono);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--brand-navy);
+  outline-offset: 2px;
+}
+
+/* ============================================================================
+   Erişilebilirlik: Yazı Boyutu Ölçekleme (Normal / Büyük / Çok Büyük)
+   ============================================================================ */
+html[data-font-scale="large"] {
+  font-size: 18px;
+}
+
+html[data-font-scale="xlarge"] {
+  font-size: 20px;
+}
+
+/* ============================================================================
+   Erişilebilirlik: Hareketi Azalt
+   ============================================================================ */
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ============================================================================
+   Tam Kapsamlı Koyu Tema (data-theme="dark")
+   ============================================================================ */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: #0b1120;
+  --bg-surface: #131c2e;
+  --bg-surface-alt: #1a253b;
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --border-subtle: #2b3954;
+}
+
+html[data-theme="dark"] *:focus-visible {
+  outline-color: #93c5fd;
+}
+
+html[data-theme="dark"] header {
+  background-color: rgba(11, 17, 32, 0.94) !important;
+  border-color: #2b3954 !important;
+}
+
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-white\/95,
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="dark"] .bg-white\/80,
+html[data-theme="dark"] .bg-white\/70 {
+  background-color: #131c2e !important;
+}
+
+html[data-theme="dark"] .bg-\[\#F5F7FA\],
+html[data-theme="dark"] .bg-\[\#F5F7FA\]\/70,
+html[data-theme="dark"] .bg-\[\#F5F7FA\]\/80,
+html[data-theme="dark"] .bg-slate-50,
+html[data-theme="dark"] .bg-slate-100,
+html[data-theme="dark"] .bg-slate-200 {
+  background-color: #1a253b !important;
+}
+
+html[data-theme="dark"] .hover\:bg-\[\#F5F7FA\]:hover,
+html[data-theme="dark"] .hover\:bg-slate-50:hover,
+html[data-theme="dark"] .hover\:bg-slate-100:hover,
+html[data-theme="dark"] .hover\:bg-slate-200:hover {
+  background-color: #24324d !important;
+}
+
+html[data-theme="dark"] .bg-white\/60 {
+  background-color: rgba(26, 37, 59, 0.7) !important;
+}
+
+/* Metin renkleri */
+html[data-theme="dark"] .text-\[\#141829\],
+html[data-theme="dark"] .text-slate-900,
+html[data-theme="dark"] .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .text-\[\#334155\],
+html[data-theme="dark"] .text-slate-700 {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .text-\[\#475569\],
+html[data-theme="dark"] .text-slate-600,
+html[data-theme="dark"] .text-slate-500,
+html[data-theme="dark"] .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+/* Lacivert başlık/link metinleri koyu zeminde açık indigo olur (bg-[#242464] buton hariç) */
+html[data-theme="dark"] .text-\[\#242464\]:not(.bg-\[\#242464\]) {
+  color: #a5b4fc !important;
+}
+
+html[data-theme="dark"] .hover\:text-\[\#242464\]:hover {
+  color: #c7d2fe !important;
+}
+
+html[data-theme="dark"] .hover\:text-\[\#141829\]:hover,
+html[data-theme="dark"] .hover\:text-slate-800:hover {
+  color: #ffffff !important;
+}
+
+/* Kenarlıklar ve ayırıcılar */
+html[data-theme="dark"] .border-\[\#DDE3EE\],
+html[data-theme="dark"] .border-\[\#DDE3EE\]\/60,
+html[data-theme="dark"] .border-\[\#DDE3EE\]\/70,
+html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-300,
+html[data-theme="dark"] .divide-\[\#DDE3EE\] > :not(:first-child),
+html[data-theme="dark"] .divide-\[\#DDE3EE\]\/60 > :not(:first-child),
+html[data-theme="dark"] .divide-\[\#DDE3EE\]\/70 > :not(:first-child) {
+  border-color: #2b3954 !important;
+}
+
+html[data-theme="dark"] .border-\[\#242464\],
+html[data-theme="dark"] .border-\[\#242464\]\/35,
+html[data-theme="dark"] .border-\[\#242464\]\/30,
+html[data-theme="dark"] .border-\[\#242464\]\/25,
+html[data-theme="dark"] .border-\[\#242464\]\/20 {
+  border-color: rgba(165, 180, 252, 0.35) !important;
+}
+
+/* Renkli durum rozetleri & uyarı kartları */
+html[data-theme="dark"] .bg-\[\#242464\]\/5,
+html[data-theme="dark"] .bg-\[\#242464\]\/10,
+html[data-theme="dark"] .bg-\[\#EEF1FB\] {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+  color: #c7d2fe !important;
+}
+
+html[data-theme="dark"] .bg-\[\#FFF4EB\],
+html[data-theme="dark"] .bg-\[\#FFF3E8\],
+html[data-theme="dark"] .bg-amber-50,
+html[data-theme="dark"] .bg-amber-100 {
+  background-color: rgba(217, 119, 6, 0.18) !important;
+}
+
+html[data-theme="dark"] .text-\[\#7C2D12\],
+html[data-theme="dark"] .text-amber-900,
+html[data-theme="dark"] .text-amber-800 {
+  color: #fed7aa !important;
+}
+
+html[data-theme="dark"] .bg-emerald-50,
+html[data-theme="dark"] .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+}
+
+html[data-theme="dark"] .text-emerald-900,
+html[data-theme="dark"] .text-emerald-800,
+html[data-theme="dark"] .text-emerald-700,
+html[data-theme="dark"] .text-emerald-900\/90 {
+  color: #a7f3d0 !important;
+}
+
+html[data-theme="dark"] .border-emerald-200,
+html[data-theme="dark"] .border-emerald-300 {
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+html[data-theme="dark"] .bg-rose-50,
+html[data-theme="dark"] .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+}
+
+html[data-theme="dark"] .text-rose-900,
+html[data-theme="dark"] .text-rose-800,
+html[data-theme="dark"] .text-rose-700,
+html[data-theme="dark"] .text-rose-600,
+html[data-theme="dark"] .text-rose-900\/90,
+html[data-theme="dark"] .text-rose-950 {
+  color: #fecdd3 !important;
+}
+
+html[data-theme="dark"] .border-rose-200,
+html[data-theme="dark"] .border-rose-300 {
+  border-color: rgba(251, 113, 133, 0.35) !important;
+}
+
+html[data-theme="dark"] .bg-sky-50 {
+  background-color: rgba(14, 165, 233, 0.16) !important;
+}
+
+html[data-theme="dark"] .text-\[\#0C4A6E\] {
+  color: #bae6fd !important;
+}
+
+html[data-theme="dark"] .border-sky-200,
+html[data-theme="dark"] .border-sky-300 {
+  border-color: rgba(56, 189, 248, 0.35) !important;
+}
+
+/* Form alanları */
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* ============================================================================
+   Erişilebilirlik: Yüksek Kontrast Modu (data-contrast="high")
+   ============================================================================ */
+html[data-contrast="high"] *:focus-visible {
+  outline: 3px solid #242464 !important;
+  outline-offset: 2px !important;
+}
+
+html[data-contrast="high"] main a:not([class*="bg-"]) {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+html[data-contrast="high"]:not([data-theme="dark"]) .text-\[\#475569\],
+html[data-contrast="high"]:not([data-theme="dark"]) .text-\[\#334155\],
+html[data-contrast="high"]:not([data-theme="dark"]) .text-slate-900,
+html[data-contrast="high"]:not([data-theme="dark"]) .text-slate-700,
+html[data-contrast="high"]:not([data-theme="dark"]) .text-slate-600,
+html[data-contrast="high"]:not([data-theme="dark"]) .text-slate-500 {
+  color: #0f172a !important;
+}
+
+html[data-contrast="high"]:not([data-theme="dark"]) .border-\[\#DDE3EE\],
+html[data-contrast="high"]:not([data-theme="dark"]) .border-slate-200,
+html[data-contrast="high"]:not([data-theme="dark"]) .border-slate-300 {
+  border-color: #475569 !important;
+}
+
+html[data-theme="dark"][data-contrast="high"] {
+  --bg-page: #000000;
+  --bg-surface: #090d16;
+  --bg-surface-alt: #111827;
+}
+
+html[data-theme="dark"][data-contrast="high"] body {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"][data-contrast="high"] *:focus-visible {
+  outline: 3px solid #fbbf24 !important;
+  outline-offset: 2px !important;
+}
+
+html[data-theme="dark"][data-contrast="high"] .text-\[\#475569\],
+html[data-theme="dark"][data-contrast="high"] .text-\[\#334155\],
+html[data-theme="dark"][data-contrast="high"] .text-slate-700,
+html[data-theme="dark"][data-contrast="high"] .text-slate-600,
+html[data-theme="dark"][data-contrast="high"] .text-slate-500 {
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"][data-contrast="high"] .text-slate-900,
+html[data-theme="dark"][data-contrast="high"] .text-\[\#141829\] {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"][data-contrast="high"] .border-\[\#DDE3EE\],
+html[data-theme="dark"][data-contrast="high"] .border-slate-200,
+html[data-theme="dark"][data-contrast="high"] .border-slate-300 {
+  border-color: #94a3b8 !important;
+}

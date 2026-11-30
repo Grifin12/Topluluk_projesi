@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#FFFBEB"/>
+  <circle cx="90" cy="64" r="32" fill="#FEF3C7"/>
+  <path d="M0 248 Q130 220 245 246 T400 238 L400 300 L0 300 Z" fill="#FDE68A"/>
+  <!-- Cat body -->
+  <path d="M142 260 C142 204 168 180 200 180 C232 180 258 204 258 260 Z" fill="#78716C"/>
+  <!-- Ears -->
+  <polygon points="150,115 162,65 190,100" fill="#57534E"/>
+  <polygon points="250,115 238,65 210,100" fill="#57534E"/>
+  <polygon points="158,108 166,76 184,99" fill="#FCA5A5"/>
+  <polygon points="242,108 234,76 216,99" fill="#FCA5A5"/>
+  <!-- Head -->
+  <circle cx="200" cy="136" r="48" fill="#78716C"/>
+  <!-- Tabby stripes -->
+  <path d="M190 92 L194 106 M200 90 L200 107 M210 92 L206 106" stroke="#44403C" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="200" cy="148" rx="22" ry="16" fill="#F5F5F4"/>
+  <!-- Eyes -->
+  <circle cx="182" cy="130" r="6.5" fill="#10B981"/>
+  <circle cx="218" cy="130" r="6.5" fill="#10B981"/>
+  <circle cx="182" cy="130" r="3" fill="#0F172A"/>
+  <circle cx="218" cy="130" r="3" fill="#0F172A"/>
+  <!-- Nose & Whiskers -->
+  <polygon points="195,142 205,142 200,148" fill="#F43F5E"/>
+  <path d="M142 142 L172 145 M142 152 L172 150 M228 145 L258 142 M228 150 L258 152" stroke="#44403C" stroke-width="2" stroke-linecap="round"/>
+  <text x="20" y="282" font-family="sans-serif" font-size="13" font-weight="600" fill="#92400E">Tarık · Örnek Taslak Portre</text>
+</svg>

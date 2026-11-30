@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#FDF2F8"/>
+  <circle cx="88" cy="70" r="34" fill="#FCE7F3"/>
+  <path d="M0 245 Q130 220 250 245 T400 238 L400 300 L0 300 Z" fill="#FBCFE8"/>
+  <!-- Cat body -->
+  <path d="M148 260 C148 208 170 185 200 185 C230 185 252 208 252 260 Z" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <polygon points="154,120 164,72 190,104" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <polygon points="246,120 236,72 210,104" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <polygon points="161,112 168,84 184,104" fill="#FDA4AF"/>
+  <polygon points="239,112 232,84 216,104" fill="#FDA4AF"/>
+  <circle cx="200" cy="140" r="45" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <circle cx="182" cy="134" r="6" fill="#0EA5E9"/>
+  <circle cx="218" cy="134" r="6" fill="#0EA5E9"/>
+  <circle cx="182" cy="134" r="2.5" fill="#0F172A"/>
+  <circle cx="218" cy="134" r="2.5" fill="#0F172A"/>
+  <polygon points="195,145 205,145 200,151" fill="#FB7185"/>
+  <path d="M148 145 L174 148 M148 154 L174 152 M226 148 L252 145 M226 152 L252 154" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+  <text x="20" y="282" font-family="sans-serif" font-size="13" font-weight="600" fill="#9D174D">Pamuk · Örnek Taslak Portre</text>
+</svg>
