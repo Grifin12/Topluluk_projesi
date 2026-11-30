@@ -4,6 +4,8 @@ import {
   getServerActorContext,
   jsonNoStore,
   mapNewsPostRowToDomain,
+  NEWS_DETAIL_SELECT_COLUMNS,
+  NEWS_SUMMARY_SELECT_COLUMNS,
   requireRole,
   requireSupabaseReady,
   slugifyTurkish,
@@ -23,9 +25,10 @@ export async function GET() {
   if (notReady) return notReady;
 
   try {
+    const isStaff = actor.role === "volunteer" || actor.role === "admin";
     const { data, error } = await actor.supabase!
       .from("news_posts")
-      .select("*")
+      .select(isStaff ? NEWS_DETAIL_SELECT_COLUMNS : NEWS_SUMMARY_SELECT_COLUMNS)
       .order("published_at", { ascending: false });
 
     if (error) {
@@ -38,7 +41,7 @@ export async function GET() {
     return jsonNoStore({
       ok: true,
       newsPosts: (data ?? []).map((row) =>
-        mapNewsPostRowToDomain(row as DbNewsPostRow)
+        mapNewsPostRowToDomain(row as unknown as DbNewsPostRow)
       ),
     });
   } catch {
@@ -95,7 +98,7 @@ export async function POST(request: Request) {
         is_published: true,
         created_by: actor.user?.id ?? null,
       })
-      .select("*")
+      .select(NEWS_DETAIL_SELECT_COLUMNS)
       .single<DbNewsPostRow>();
 
     if (error || !data) {

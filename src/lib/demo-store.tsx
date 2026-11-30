@@ -38,23 +38,13 @@ import {
   stripPrototypePollutionKeys,
 } from "@/lib/security";
 import {
-  DEMO_USERS,
-  DONATION_CAMPAIGNS,
-  INITIAL_ANIMALS,
-  INITIAL_APPLICATIONS,
-  INITIAL_AUDIT_LOGS,
-  INITIAL_MANAGED_USERS,
-  INITIAL_REHOMING_REQUESTS,
-  NEWS_POSTS,
-} from "@/data/mock-data";
-import {
   AdoptionApplication,
   Animal,
   AnimalStatus,
   ApplicationStatus,
   AuditLogCategory,
   AuditLogEntry,
-  ContactMessage,
+  ContactTopic,
   DataMode,
   DemoUser,
   DonationCampaign,
@@ -90,7 +80,6 @@ export interface ActionResult {
 export interface DemoStoreValue {
   dataMode: DataMode;
   demoAuthEnabled: boolean;
-  r2Enabled: boolean;
   storageWarning: string | null;
   bootstrapError: string | null;
   currentUser: DemoUser | null;
@@ -101,7 +90,6 @@ export interface DemoStoreValue {
   managedUsers: DemoUser[];
   rehomingRequests: RehomingRequest[];
   kvkkRequests: KvkkDeletionRequest[];
-  contactMessages: ContactMessage[];
   donationPermitNumber: string;
   donationPlatformUrl: string;
   donationPlatformLabel: string;
@@ -198,9 +186,13 @@ export interface DemoStoreValue {
       >
     >
   ) => void;
-  submitContactMessage: (
-    payload: Omit<ContactMessage, "id" | "createdAt">
-  ) => Promise<ActionResult>;
+  submitContactMessage: (payload: {
+    fullName: string;
+    email: string;
+    topic: ContactTopic;
+    message: string;
+    kvkkConsent: boolean;
+  }) => Promise<ActionResult>;
   createKvkkDeletionRequest: (reason?: string) => Promise<ActionResult>;
   resolveKvkkDeletionRequest: (requestId: string) => Promise<ActionResult>;
   recordKvkkExportLog: () => void;
@@ -220,7 +212,6 @@ interface StoredState {
   managedUsers: DemoUser[];
   rehomingRequests: RehomingRequest[];
   kvkkRequests: KvkkDeletionRequest[];
-  contactMessages: ContactMessage[];
   donationPermitNumber: string;
   donationPlatformUrl: string;
   donationPlatformLabel: string;
@@ -236,7 +227,6 @@ interface StoredState {
 interface BootstrapResponse {
   mode?: DataMode;
   demoAuthEnabled?: boolean;
-  r2Enabled?: boolean;
   currentUser?: DemoUser | null;
   animals?: Animal[];
   applications?: AdoptionApplication[];
@@ -245,7 +235,6 @@ interface BootstrapResponse {
   managedUsers?: DemoUser[];
   rehomingRequests?: RehomingRequest[];
   kvkkRequests?: KvkkDeletionRequest[];
-  contactMessages?: ContactMessage[];
   siteContent?: SiteContentSettings;
   donationSettings?: Partial<DonationSettingsPayload>;
   auditLogs?: AuditLogEntry[];
@@ -321,34 +310,20 @@ export function DemoStoreProvider({
     initialSupabaseMode ? "supabase" : "local"
   );
   const [demoAuthEnabled, setDemoAuthEnabled] = useState(false);
-  const [r2Enabled, setR2Enabled] = useState(false);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const storageWarningRef = useRef<string | null>(null);
 
-  const [currentUser, setCurrentUser] = useState<DemoUser | null>(
-    initialSupabaseMode ? null : DEMO_USERS.member
-  );
-  const [animals, setAnimals] = useState<Animal[]>(
-    initialSupabaseMode ? [] : INITIAL_ANIMALS
-  );
-  const [applications, setApplications] = useState<AdoptionApplication[]>(
-    initialSupabaseMode ? [] : INITIAL_APPLICATIONS
-  );
-  const [campaigns, setCampaigns] = useState<DonationCampaign[]>(
-    initialSupabaseMode ? [] : DONATION_CAMPAIGNS
-  );
-  const [newsPosts, setNewsPosts] = useState<NewsPost[]>(
-    initialSupabaseMode ? [] : NEWS_POSTS
-  );
-  const [managedUsers, setManagedUsers] = useState<DemoUser[]>(
-    initialSupabaseMode ? [] : INITIAL_MANAGED_USERS
-  );
+  const [currentUser, setCurrentUser] = useState<DemoUser | null>(null);
+  const [animals, setAnimals] = useState<Animal[]>([]);
+  const [applications, setApplications] = useState<AdoptionApplication[]>([]);
+  const [campaigns, setCampaigns] = useState<DonationCampaign[]>([]);
+  const [newsPosts, setNewsPosts] = useState<NewsPost[]>([]);
+  const [managedUsers, setManagedUsers] = useState<DemoUser[]>([]);
   const [rehomingRequests, setRehomingRequests] = useState<RehomingRequest[]>(
-    initialSupabaseMode ? [] : INITIAL_REHOMING_REQUESTS
+    []
   );
   const [kvkkRequests, setKvkkRequests] = useState<KvkkDeletionRequest[]>([]);
-  const [contactMessages, setContactMessages] = useState<ContactMessage[]>([]);
   const [donationPermitNumber, setDonationPermitNumber] = useState<string>(
     siteConfig.donationPermitNumber
   );
@@ -369,17 +344,25 @@ export function DemoStoreProvider({
     useState<boolean>(false);
   const [siteContent, setSiteContent] =
     useState<SiteContentSettings>(DEFAULT_SITE_CONTENT);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(
-    initialSupabaseMode ? [] : INITIAL_AUDIT_LOGS
-  );
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [appPreferences, setAppPreferences] = useState<UserPreferences>(
     DEFAULT_USER_PREFERENCES
   );
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
   const [isHydrated, setIsHydrated] = useState(false);
 
-  const hydrateFromLocalStorage = useCallback(() => {
+  const hydrateFromLocalStorage = useCallback(async () => {
     try {
+      const mock = await import("@/data/mock-data");
+      setCurrentUser(mock.DEMO_USERS.member);
+      setAnimals(mock.INITIAL_ANIMALS);
+      setApplications(mock.INITIAL_APPLICATIONS);
+      setCampaigns(mock.DONATION_CAMPAIGNS);
+      setNewsPosts(mock.NEWS_POSTS);
+      setManagedUsers(mock.INITIAL_MANAGED_USERS);
+      setRehomingRequests(mock.INITIAL_REHOMING_REQUESTS);
+      setAuditLogs(mock.INITIAL_AUDIT_LOGS);
+
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const cleanedJson = stripPrototypePollutionKeys(JSON.parse(raw));
@@ -439,9 +422,6 @@ export function DemoStoreProvider({
       }
       if (Array.isArray(parsed.kvkkRequests)) {
         setKvkkRequests(parsed.kvkkRequests);
-      }
-      if (Array.isArray(parsed.contactMessages)) {
-        setContactMessages(parsed.contactMessages);
       }
       if (
         typeof parsed.donationPermitNumber === "string" &&
@@ -525,7 +505,6 @@ export function DemoStoreProvider({
   const applySupabaseBootstrap = useCallback((boot: BootstrapResponse) => {
     setDataMode("supabase");
     setDemoAuthEnabled(Boolean(boot.demoAuthEnabled));
-    setR2Enabled(Boolean(boot.r2Enabled));
     if (boot.currentUser !== undefined) {
       setCurrentUser(boot.currentUser);
       if (boot.currentUser?.preferences) {
@@ -539,17 +518,14 @@ export function DemoStoreProvider({
       }
     }
     if (Array.isArray(boot.animals)) setAnimals(boot.animals);
-    if (Array.isArray(boot.applications)) setApplications(boot.applications);
     if (Array.isArray(boot.campaigns)) setCampaigns(boot.campaigns);
     if (Array.isArray(boot.newsPosts)) setNewsPosts(boot.newsPosts);
-    if (Array.isArray(boot.managedUsers)) setManagedUsers(boot.managedUsers);
-    if (Array.isArray(boot.rehomingRequests)) {
-      setRehomingRequests(boot.rehomingRequests);
-    }
-    if (Array.isArray(boot.kvkkRequests)) setKvkkRequests(boot.kvkkRequests);
-    if (Array.isArray(boot.contactMessages)) {
-      setContactMessages(boot.contactMessages);
-    }
+    setApplications(Array.isArray(boot.applications) ? boot.applications : []);
+    setManagedUsers(Array.isArray(boot.managedUsers) ? boot.managedUsers : []);
+    setRehomingRequests(
+      Array.isArray(boot.rehomingRequests) ? boot.rehomingRequests : []
+    );
+    setKvkkRequests(Array.isArray(boot.kvkkRequests) ? boot.kvkkRequests : []);
     if (boot.siteContent) setSiteContent(boot.siteContent);
     if (boot.donationSettings) {
       if (boot.donationSettings.donationPermitNumber) {
@@ -580,9 +556,9 @@ export function DemoStoreProvider({
         setOnlineDonationPreviewEnabledState(false);
       }
     }
-    if (Array.isArray(boot.auditLogs)) {
-      setAuditLogs(boot.auditLogs.slice(0, 200));
-    }
+    setAuditLogs(
+      Array.isArray(boot.auditLogs) ? boot.auditLogs.slice(0, 200) : []
+    );
   }, []);
 
   const refreshFromBootstrap = useCallback(async () => {
@@ -597,12 +573,11 @@ export function DemoStoreProvider({
           return;
         }
         setDataMode("local");
-        hydrateFromLocalStorage();
+        await hydrateFromLocalStorage();
         return;
       }
       const boot = (await res.json()) as BootstrapResponse;
       setDemoAuthEnabled(Boolean(boot.demoAuthEnabled));
-      setR2Enabled(Boolean(boot.r2Enabled));
       setBootstrapError(null);
       if (boot.mode === "supabase") {
         applySupabaseBootstrap(boot);
@@ -613,7 +588,7 @@ export function DemoStoreProvider({
         );
       } else {
         setDataMode("local");
-        hydrateFromLocalStorage();
+        await hydrateFromLocalStorage();
       }
     } catch {
       if (initialSupabaseMode) {
@@ -624,7 +599,7 @@ export function DemoStoreProvider({
         return;
       }
       setDataMode("local");
-      hydrateFromLocalStorage();
+      await hydrateFromLocalStorage();
     } finally {
       setIsHydrated(true);
     }
@@ -646,7 +621,6 @@ export function DemoStoreProvider({
         managedUsers,
         rehomingRequests,
         kvkkRequests,
-        contactMessages,
         donationPermitNumber,
         donationPlatformUrl,
         donationPlatformLabel,
@@ -681,7 +655,6 @@ export function DemoStoreProvider({
     managedUsers,
     rehomingRequests,
     kvkkRequests,
-    contactMessages,
     donationPermitNumber,
     donationPlatformUrl,
     donationPlatformLabel,
@@ -755,6 +728,7 @@ export function DemoStoreProvider({
     if (!demoAuthEnabled && dataMode === "supabase") {
       return;
     }
+    const { DEMO_USERS } = await import("@/data/mock-data");
     const baseUser = DEMO_USERS[role];
     const existing = managedUsers.find((u) => u.id === baseUser.id);
     const targetUser: DemoUser = existing
@@ -1850,16 +1824,6 @@ export function DemoStoreProvider({
       };
     }
 
-    const created: ContactMessage = {
-      id: `msg-${Date.now().toString().slice(-5)}`,
-      fullName: parsed.data.fullName,
-      email: parsed.data.email,
-      topic: parsed.data.topic,
-      message: parsed.data.message,
-      kvkkConsent: parsed.data.kvkkConsent,
-      createdAt: formatLocalAuditTimestamp(),
-    };
-
     if (dataMode === "supabase") {
       const res = await requestApiJson("/api/contact", {
         method: "POST",
@@ -1870,7 +1834,6 @@ export function DemoStoreProvider({
       }
     }
 
-    setContactMessages((prev) => [created, ...prev].slice(0, 100));
     appendAuditLog(
       "sistem",
       "İletişim Mesajı Gönderildi",
@@ -1992,15 +1955,15 @@ export function DemoStoreProvider({
       await refreshFromBootstrap();
       return;
     }
-    setCurrentUser(DEMO_USERS.member);
-    setAnimals(INITIAL_ANIMALS);
-    setApplications(INITIAL_APPLICATIONS);
-    setCampaigns(DONATION_CAMPAIGNS);
-    setNewsPosts(NEWS_POSTS);
-    setManagedUsers(INITIAL_MANAGED_USERS);
-    setRehomingRequests(INITIAL_REHOMING_REQUESTS);
+    const mock = await import("@/data/mock-data");
+    setCurrentUser(mock.DEMO_USERS.member);
+    setAnimals(mock.INITIAL_ANIMALS);
+    setApplications(mock.INITIAL_APPLICATIONS);
+    setCampaigns(mock.DONATION_CAMPAIGNS);
+    setNewsPosts(mock.NEWS_POSTS);
+    setManagedUsers(mock.INITIAL_MANAGED_USERS);
+    setRehomingRequests(mock.INITIAL_REHOMING_REQUESTS);
     setKvkkRequests([]);
-    setContactMessages([]);
     setDonationPermitNumber(siteConfig.donationPermitNumber);
     setDonationPlatformUrl(siteConfig.donationPlatformUrl);
     setDonationPlatformLabel(siteConfig.donationPlatformLabel);
@@ -2009,7 +1972,7 @@ export function DemoStoreProvider({
     setBankName(siteConfig.bankName);
     setOnlineDonationPreviewEnabledState(false);
     setSiteContent(DEFAULT_SITE_CONTENT);
-    setAuditLogs(INITIAL_AUDIT_LOGS);
+    setAuditLogs(mock.INITIAL_AUDIT_LOGS);
     setAppPreferences(DEFAULT_USER_PREFERENCES);
     storageWarningRef.current = null;
     setStorageWarning(null);
@@ -2032,7 +1995,6 @@ export function DemoStoreProvider({
       value={{
         dataMode,
         demoAuthEnabled,
-        r2Enabled,
         storageWarning,
         bootstrapError,
         currentUser,
@@ -2043,7 +2005,6 @@ export function DemoStoreProvider({
         managedUsers,
         rehomingRequests,
         kvkkRequests,
-        contactMessages,
         donationPermitNumber,
         donationPlatformUrl,
         donationPlatformLabel,

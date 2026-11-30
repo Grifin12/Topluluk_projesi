@@ -5,6 +5,7 @@ import {
   getServerActorContext,
   jsonNoStore,
   mapRehomingRowToDomain,
+  REHOMING_SELECT_COLUMNS,
   requireRole,
   requireSupabaseReady,
   verifySameOrigin,
@@ -23,7 +24,7 @@ export async function GET() {
     const isStaff = actor.role === "volunteer" || actor.role === "admin";
     const query = actor.supabase!
       .from("rehoming_requests")
-      .select("*")
+      .select(REHOMING_SELECT_COLUMNS)
       .order("created_at", { ascending: false });
 
     const { data, error } = isStaff
@@ -37,10 +38,16 @@ export async function GET() {
       );
     }
 
+    const maskContactPii = actor.role === "volunteer";
+    const currentUserId = actor.user?.id;
+
     return jsonNoStore({
       ok: true,
       rehomingRequests: (data ?? []).map((row) =>
-        mapRehomingRowToDomain(row as DbRehomingRequestRow)
+        mapRehomingRowToDomain(row as unknown as DbRehomingRequestRow, {
+          maskContactPii,
+          currentUserId,
+        })
       ),
     });
   } catch {
@@ -121,7 +128,7 @@ export async function POST(request: Request) {
         kvkk_consent: input.kvkkConsent,
         status: "incelemede",
       })
-      .select("*")
+      .select(REHOMING_SELECT_COLUMNS)
       .single<DbRehomingRequestRow>();
 
     if (error || !data) {
@@ -131,7 +138,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const rehomingRequest = mapRehomingRowToDomain(data);
+    const rehomingRequest = mapRehomingRowToDomain(data, {
+      currentUserId: actor.user?.id,
+    });
     await writeSupabaseAuditLog(actor, {
       category: "sahiplendirme",
       action: "Yeni Yuva Arama Talebi Alındı",

@@ -5,6 +5,7 @@ import {
   getServerActorContext,
   jsonNoStore,
   mapNewsPostRowToDomain,
+  NEWS_DETAIL_SELECT_COLUMNS,
   requireRole,
   requireSupabaseReady,
   verifySameOrigin,
@@ -72,7 +73,7 @@ export async function PATCH(
         photos: input.photos ?? [],
       })
       .eq("id", id)
-      .select("*")
+      .select(NEWS_DETAIL_SELECT_COLUMNS)
       .maybeSingle<DbNewsPostRow>();
 
     if (error || !data) {

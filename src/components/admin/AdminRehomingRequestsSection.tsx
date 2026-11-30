@@ -159,7 +159,7 @@ export function AdminRehomingRequestsSection({
                         İlan Sahibi: <strong>{req.ownerName}</strong> (
                         {req.ownerEmail})
                       </span>
-                      {req.ownerPhone && (
+                      {req.ownerPhone ? (
                         <a
                           href={`tel:${req.ownerPhone.replace(/[^\d+]/g, "")}`}
                           className="inline-flex items-center gap-1 font-mono-label font-semibold text-[#242464] underline hover:text-[#1A1A4E]"
@@ -167,6 +167,12 @@ export function AdminRehomingRequestsSection({
                           <Phone className="h-3 w-3" aria-hidden="true" />
                           <span>{req.ownerPhone}</span>
                         </a>
+                      ) : (
+                        req.status !== "incelemede" && (
+                          <span className="text-[11px] text-[#475569]">
+                            · Tel KVKK gereği gizlendi
+                          </span>
+                        )
                       )}
                       <span>· {req.locationNote}</span>
                     </p>

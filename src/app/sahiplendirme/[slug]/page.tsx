@@ -6,6 +6,7 @@ import { formatAgeMonths } from "@/lib/formatters";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  ANIMAL_SELECT_COLUMNS,
   DbAnimalRow,
   mapAnimalRowToDomain,
 } from "@/services/supabase-repository";
@@ -21,7 +22,7 @@ async function findAnimalBySlug(slug: string): Promise<{
     if (supabase) {
       const { data, error } = await supabase
         .from("animals")
-        .select("*")
+        .select(ANIMAL_SELECT_COLUMNS)
         .eq("slug", slug)
         .maybeSingle<DbAnimalRow>();
 

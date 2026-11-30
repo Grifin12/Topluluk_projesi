@@ -2,6 +2,7 @@ import { z } from "zod";
 import { adoptionApplicationSchema } from "@/lib/schemas/forms";
 import { maskPersonName } from "@/lib/security";
 import {
+  APPLICATION_SELECT_COLUMNS,
   DbApplicationRow,
   getServerActorContext,
   jsonNoStore,
@@ -28,7 +29,7 @@ export async function GET() {
     const isStaff = actor.role === "volunteer" || actor.role === "admin";
     const query = actor.supabase!
       .from("adoption_applications")
-      .select("*, animals(name, slug)")
+      .select(APPLICATION_SELECT_COLUMNS)
       .order("created_at", { ascending: false });
 
     const { data, error } = isStaff
@@ -42,10 +43,16 @@ export async function GET() {
       );
     }
 
+    const maskContactPii = actor.role === "volunteer";
+    const currentUserId = actor.user?.id;
+
     return jsonNoStore({
       ok: true,
       applications: (data ?? []).map((row) =>
-        mapApplicationRowToDomain(row as DbApplicationRow)
+        mapApplicationRowToDomain(row as unknown as DbApplicationRow, {
+          maskContactPii,
+          currentUserId,
+        })
       ),
     });
   } catch {
@@ -131,7 +138,7 @@ export async function POST(request: Request) {
         kvkk_consent: input.kvkkConsent,
         status: "inceleniyor",
       })
-      .select("*, animals(name, slug)")
+      .select(APPLICATION_SELECT_COLUMNS)
       .single<DbApplicationRow>();
 
     if (error || !data) {
@@ -141,7 +148,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const application = mapApplicationRowToDomain(data);
+    const application = mapApplicationRowToDomain(data, {
+      currentUserId: actor.user?.id,
+    });
     await writeSupabaseAuditLog(actor, {
       category: "sahiplendirme",
       action: "Yeni Sahiplenme Başvurusu Alındı",

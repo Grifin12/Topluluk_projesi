@@ -69,6 +69,14 @@ export function maskIban(iban: string): string {
   return `${compact.slice(0, 4)} **** **** **** ${compact.slice(-4)}`;
 }
 
+export function maskPhoneNumber(phone: string): string {
+  const clean = sanitizeSafeText(phone);
+  if (!clean) return "";
+  const digits = clean.replace(/\D/g, "");
+  if (digits.length < 4) return "***";
+  return `*** *** ${digits.slice(-4)}`;
+}
+
 export function compactTurkishIban(raw: string): string {
   return stripControlChars(raw)
     .toUpperCase()

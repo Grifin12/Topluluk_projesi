@@ -129,7 +129,7 @@ export function AdminApplicationsSection({
                         {app.animalName}
                       </Link>
                     </div>
-                    {app.applicantPhone && (
+                    {app.applicantPhone ? (
                       <div className="flex items-center gap-1.5 text-xs text-[#334155]">
                         <Phone
                           className="h-3.5 w-3.5 text-[#242464]"
@@ -143,6 +143,13 @@ export function AdminApplicationsSection({
                           {app.applicantPhone}
                         </a>
                       </div>
+                    ) : (
+                      (app.status === "onaylandi" ||
+                        app.status === "reddedildi") && (
+                        <p className="text-[11px] text-[#475569]">
+                          İletişim numarası karar sonrası KVKK gereği gizlendi.
+                        </p>
+                      )
                     )}
                   </div>
                   <span

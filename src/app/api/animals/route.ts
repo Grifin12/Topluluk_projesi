@@ -1,5 +1,6 @@
 import { adminAnimalSchema } from "@/lib/schemas/forms";
 import {
+  ANIMAL_SELECT_COLUMNS,
   DbAnimalRow,
   getServerActorContext,
   jsonNoStore,
@@ -19,7 +20,7 @@ export async function GET() {
   try {
     const { data, error } = await actor.supabase!
       .from("animals")
-      .select("*")
+      .select(ANIMAL_SELECT_COLUMNS)
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -32,7 +33,7 @@ export async function GET() {
     return jsonNoStore({
       ok: true,
       animals: (data ?? []).map((row) =>
-        mapAnimalRowToDomain(row as DbAnimalRow)
+        mapAnimalRowToDomain(row as unknown as DbAnimalRow)
       ),
     });
   } catch {
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
         gallery_urls: gallery,
         created_by: actor.user?.id ?? null,
       })
-      .select("*")
+      .select(ANIMAL_SELECT_COLUMNS)
       .single<DbAnimalRow>();
 
     if (error || !data) {

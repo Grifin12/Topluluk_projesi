@@ -1,51 +1,12 @@
 import { contactFormSchema } from "@/lib/schemas/forms";
 import { maskPersonName } from "@/lib/security";
 import {
-  DbContactMessageRow,
   getServerActorContext,
   jsonNoStore,
-  mapContactMessageRowToDomain,
-  requireRole,
   requireSupabaseReady,
   verifySameOrigin,
   writeSupabaseAuditLog,
 } from "@/services/supabase-repository";
-
-export async function GET() {
-  const actor = await getServerActorContext();
-  const notReady = requireSupabaseReady(actor);
-  if (notReady) return notReady;
-
-  const denied = requireRole(actor, ["volunteer", "admin"]);
-  if (denied) return denied;
-
-  try {
-    const { data, error } = await actor.supabase!
-      .from("contact_messages")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(100);
-
-    if (error) {
-      return jsonNoStore(
-        { ok: false, error: "İletişim mesajları yüklenemedi." },
-        { status: 500 }
-      );
-    }
-
-    return jsonNoStore({
-      ok: true,
-      contactMessages: (data ?? []).map((row) =>
-        mapContactMessageRowToDomain(row as DbContactMessageRow)
-      ),
-    });
-  } catch {
-    return jsonNoStore(
-      { ok: false, error: "İletişim mesajları alınamadı." },
-      { status: 500 }
-    );
-  }
-}
 
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
@@ -85,21 +46,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data, error } = await writer
-      .from("contact_messages")
-      .insert({
-        sender_id: actor.user?.id ?? null,
-        full_name: input.fullName,
-        email: input.email,
-        topic: input.topic,
-        message: input.message,
-        kvkk_consent: input.kvkkConsent,
-        status: "yeni",
-      })
-      .select("*")
-      .single<DbContactMessageRow>();
+    const { error } = await writer.from("contact_messages").insert({
+      sender_id: actor.user?.id ?? null,
+      full_name: input.fullName,
+      email: input.email,
+      topic: input.topic,
+      message: input.message,
+      kvkk_consent: input.kvkkConsent,
+      status: "yeni",
+    });
 
-    if (error || !data) {
+    if (error) {
       return jsonNoStore(
         { ok: false, error: "Mesajınız kaydedilemedi." },
         { status: 400 }
@@ -113,10 +70,7 @@ export async function POST(request: Request) {
       severity: input.topic === "yarali_hayvan" ? "warning" : "info",
     });
 
-    return jsonNoStore(
-      { ok: true, message: mapContactMessageRowToDomain(data) },
-      { status: 201 }
-    );
+    return jsonNoStore({ ok: true }, { status: 201 });
   } catch {
     return jsonNoStore(
       { ok: false, error: "İletişim mesajı gönderilemedi." },

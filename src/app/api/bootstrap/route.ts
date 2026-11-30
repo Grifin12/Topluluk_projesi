@@ -1,6 +1,5 @@
 import {
   isDemoAuthEnabled,
-  isR2ServerConfigured,
   isSupabaseConfigured,
 } from "@/lib/supabase/env";
 import {
@@ -11,11 +10,11 @@ import {
 
 export async function GET() {
   if (!isSupabaseConfigured()) {
+    const demoAuthEnabled = isDemoAuthEnabled();
     return jsonNoStore({
       ok: true,
       mode: "local",
-      demoAuthEnabled: isDemoAuthEnabled(),
-      r2Enabled: isR2ServerConfigured(),
+      ...(demoAuthEnabled ? { demoAuthEnabled: true } : {}),
     });
   }
 

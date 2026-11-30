@@ -2,14 +2,17 @@ import { z } from "zod";
 import { kvkkDeletionRequestSchema } from "@/lib/schemas/forms";
 import { maskPersonName } from "@/lib/security";
 import {
+  APPLICATION_SELECT_COLUMNS,
   DbApplicationRow,
   DbKvkkDeletionRequestRow,
   DbRehomingRequestRow,
   getServerActorContext,
   jsonNoStore,
+  KVKK_REQUEST_SELECT_COLUMNS,
   mapApplicationRowToDomain,
   mapKvkkRequestRowToDomain,
   mapRehomingRowToDomain,
+  REHOMING_SELECT_COLUMNS,
   requireRole,
   requireSupabaseReady,
   verifySameOrigin,
@@ -36,7 +39,7 @@ export async function GET(request: Request) {
     const isAdmin = actor.role === "admin";
     const reqQuery = actor.supabase!
       .from("kvkk_deletion_requests")
-      .select("*")
+      .select(KVKK_REQUEST_SELECT_COLUMNS)
       .order("created_at", { ascending: false });
 
     const { data: reqRows, error } = isAdmin
@@ -51,7 +54,7 @@ export async function GET(request: Request) {
     }
 
     const kvkkRequests = (reqRows ?? []).map((row) =>
-      mapKvkkRequestRowToDomain(row as DbKvkkDeletionRequestRow)
+      mapKvkkRequestRowToDomain(row as unknown as DbKvkkDeletionRequestRow)
     );
 
     if (!wantsExport) {
@@ -61,11 +64,11 @@ export async function GET(request: Request) {
     const [appsRes, rehomingRes] = await Promise.all([
       actor.supabase!
         .from("adoption_applications")
-        .select("*, animals(name, slug)")
+        .select(APPLICATION_SELECT_COLUMNS)
         .eq("applicant_id", actor.user!.id),
       actor.supabase!
         .from("rehoming_requests")
-        .select("*")
+        .select(REHOMING_SELECT_COLUMNS)
         .eq("requester_id", actor.user!.id),
     ]);
 
@@ -83,10 +86,14 @@ export async function GET(request: Request) {
         exportedAt: new Date().toISOString(),
         profile: actor.user,
         applications: (appsRes.data ?? []).map((row) =>
-          mapApplicationRowToDomain(row as DbApplicationRow)
+          mapApplicationRowToDomain(row as unknown as DbApplicationRow, {
+            currentUserId: actor.user!.id,
+          })
         ),
         rehomingRequests: (rehomingRes.data ?? []).map((row) =>
-          mapRehomingRowToDomain(row as DbRehomingRequestRow)
+          mapRehomingRowToDomain(row as unknown as DbRehomingRequestRow, {
+            currentUserId: actor.user!.id,
+          })
         ),
       },
     });
@@ -136,7 +143,7 @@ export async function POST(request: Request) {
         reason: parsed.data.reason ?? null,
         status: "beklemede",
       })
-      .select("*")
+      .select(KVKK_REQUEST_SELECT_COLUMNS)
       .single<DbKvkkDeletionRequestRow>();
 
     if (error || !data) {
@@ -205,7 +212,7 @@ export async function PATCH(request: Request) {
             : null,
       })
       .eq("id", parsed.data.requestId)
-      .select("*")
+      .select(KVKK_REQUEST_SELECT_COLUMNS)
       .maybeSingle<DbKvkkDeletionRequestRow>();
 
     if (error || !data) {

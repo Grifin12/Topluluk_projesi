@@ -5,6 +5,7 @@ import {
   sanitizeSafeText,
 } from "@/lib/security";
 import {
+  APPLICATION_SELECT_COLUMNS,
   DbApplicationRow,
   getServerActorContext,
   jsonNoStore,
@@ -93,7 +94,7 @@ export async function PATCH(
         ...(reviewerNote !== undefined ? { reviewer_note: reviewerNote } : {}),
       })
       .eq("id", id)
-      .select("*, animals(name, slug)")
+      .select(APPLICATION_SELECT_COLUMNS)
       .maybeSingle<DbApplicationRow>();
 
     if (error || !data) {
@@ -103,7 +104,10 @@ export async function PATCH(
       );
     }
 
-    const application = mapApplicationRowToDomain(data);
+    const application = mapApplicationRowToDomain(data, {
+      maskContactPii: actor.role === "volunteer",
+      currentUserId: actor.user?.id,
+    });
     await writeSupabaseAuditLog(actor, {
       category: "sahiplendirme",
       action:

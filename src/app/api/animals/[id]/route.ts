@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { adminAnimalSchema } from "@/lib/schemas/forms";
 import {
+  ANIMAL_SELECT_COLUMNS,
   DbAnimalRow,
   getServerActorContext,
   jsonNoStore,
@@ -110,7 +111,7 @@ export async function PATCH(
       .from("animals")
       .update(updatePayload)
       .eq("id", id)
-      .select("*")
+      .select(ANIMAL_SELECT_COLUMNS)
       .maybeSingle<DbAnimalRow>();
 
     if (error || !data) {

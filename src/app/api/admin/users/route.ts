@@ -2,11 +2,13 @@ import { z } from "zod";
 import { maskEmailAddress, maskPersonName } from "@/lib/security";
 import {
   DbKvkkDeletionRequestRow,
-  DbProfileRow,
+  DbManagedUserRow,
   getServerActorContext,
   jsonNoStore,
+  KVKK_REQUEST_SELECT_COLUMNS,
+  MANAGED_USER_SELECT_COLUMNS,
   mapKvkkRequestRowToDomain,
-  mapProfileRowToUser,
+  mapManagedUserSummaryToDomain,
   requireRole,
   requireSupabaseReady,
   verifySameOrigin,
@@ -30,13 +32,11 @@ export async function GET() {
     const [usersRes, kvkkRes] = await Promise.all([
       actor.supabase!
         .from("profiles")
-        .select(
-          "id, email, full_name, phone, university_department, role, preferences, created_at, updated_at"
-        )
+        .select(MANAGED_USER_SELECT_COLUMNS)
         .order("created_at", { ascending: true }),
       actor.supabase!
         .from("kvkk_deletion_requests")
-        .select("*")
+        .select(KVKK_REQUEST_SELECT_COLUMNS)
         .order("created_at", { ascending: false }),
     ]);
 
@@ -50,10 +50,10 @@ export async function GET() {
     return jsonNoStore({
       ok: true,
       users: (usersRes.data ?? []).map((row) =>
-        mapProfileRowToUser(row as DbProfileRow)
+        mapManagedUserSummaryToDomain(row as unknown as DbManagedUserRow)
       ),
       kvkkRequests: (kvkkRes.data ?? []).map((row) =>
-        mapKvkkRequestRowToDomain(row as DbKvkkDeletionRequestRow)
+        mapKvkkRequestRowToDomain(row as unknown as DbKvkkDeletionRequestRow)
       ),
     });
   } catch {
@@ -108,10 +108,8 @@ export async function PATCH(request: Request) {
       .from("profiles")
       .update({ role })
       .eq("id", userId)
-      .select(
-        "id, email, full_name, phone, university_department, role, preferences, created_at, updated_at"
-      )
-      .maybeSingle<DbProfileRow>();
+      .select(MANAGED_USER_SELECT_COLUMNS)
+      .maybeSingle<DbManagedUserRow>();
 
     if (error || !data) {
       return jsonNoStore(
@@ -120,7 +118,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const user = mapProfileRowToUser(data);
+    const user = mapManagedUserSummaryToDomain(data);
     await writeSupabaseAuditLog(actor, {
       category: "yetki",
       action: "Kullanıcı Rolü Güncellendi",

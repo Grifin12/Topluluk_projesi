@@ -4,12 +4,14 @@ import {
   sanitizeSafeText,
 } from "@/lib/security";
 import {
+  ANIMAL_SELECT_COLUMNS,
   DbAnimalRow,
   DbRehomingRequestRow,
   getServerActorContext,
   jsonNoStore,
   mapAnimalRowToDomain,
   mapRehomingRowToDomain,
+  REHOMING_SELECT_COLUMNS,
   requireRole,
   requireSupabaseReady,
   slugifyTurkish,
@@ -87,7 +89,7 @@ export async function PATCH(
 
     const { data: existing } = await actor.supabase!
       .from("rehoming_requests")
-      .select("*")
+      .select(REHOMING_SELECT_COLUMNS)
       .eq("id", id)
       .maybeSingle<DbRehomingRequestRow>();
 
@@ -138,7 +140,7 @@ export async function PATCH(
           gallery_urls: gallery,
           created_by: actor.user?.id ?? null,
         })
-        .select("*")
+        .select(ANIMAL_SELECT_COLUMNS)
         .single<DbAnimalRow>();
 
       if (animalErr || !insertedAnimal) {
@@ -161,7 +163,7 @@ export async function PATCH(
         ...(publishedSlug ? { published_animal_slug: publishedSlug } : {}),
       })
       .eq("id", id)
-      .select("*")
+      .select(REHOMING_SELECT_COLUMNS)
       .single<DbRehomingRequestRow>();
 
     if (updateErr || !updated) {
@@ -188,7 +190,10 @@ export async function PATCH(
 
     return jsonNoStore({
       ok: true,
-      rehomingRequest: mapRehomingRowToDomain(updated),
+      rehomingRequest: mapRehomingRowToDomain(updated, {
+        maskContactPii: actor.role === "volunteer",
+        currentUserId: actor.user?.id,
+      }),
       ...(publishedSlug ? { publishedSlug } : {}),
       ...(publishedAnimal ? { animal: publishedAnimal, publishedAnimal } : {}),
     });

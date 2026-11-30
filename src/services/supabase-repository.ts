@@ -9,7 +9,6 @@ import { DEMO_ROLE_COOKIE, verifyDemoRoleToken } from "@/lib/demo-auth";
 import { maskEmailAddress, maskPersonName, sanitizeSafeText } from "@/lib/security";
 import {
   isDemoAuthEnabled,
-  isR2ServerConfigured,
   isSupabaseConfigured,
 } from "@/lib/supabase/env";
 import {
@@ -25,8 +24,6 @@ import type {
   ApplicationStatus,
   AuditLogCategory,
   AuditLogEntry,
-  ContactMessage,
-  ContactTopic,
   DemoUser,
   DonationCampaign,
   EnergyLevel,
@@ -60,13 +57,43 @@ export interface ServerActorContext {
   role: UserRole;
 }
 
-export interface DbProfileRow {
+export const ANIMAL_SELECT_COLUMNS =
+  "id, slug, name, species, age_months, gender, size_label, sterilized, vaccinated, vaccines, has_microchip, has_passport, energy_level, special_care_note, cat_friendly, dog_friendly, apartment_friendly, temperament_summary, story, location_note, status, image_url, gallery_urls";
+
+export const CAMPAIGN_SELECT_COLUMNS =
+  "id, slug, title, description, target_amount_try, collected_amount_try, permit_reference, category";
+
+export const NEWS_SUMMARY_SELECT_COLUMNS =
+  "id, slug, title, excerpt, category, published_at, read_time, photos";
+
+export const NEWS_DETAIL_SELECT_COLUMNS =
+  "id, slug, title, excerpt, content, category, published_at, read_time, photos";
+
+export const APPLICATION_SELECT_COLUMNS =
+  "id, animal_id, applicant_id, applicant_name, applicant_email, applicant_phone, housing_type, has_other_pets, experience_note, kvkk_consent, status, reviewer_note, created_at, animals(name, slug)";
+
+export const REHOMING_SELECT_COLUMNS =
+  "id, requester_id, owner_name, owner_email, owner_phone, animal_name, species, age_months, gender, size_label, location_note, sterilized, vaccinated, vaccines, has_microchip, has_passport, energy_level, special_care_note, cat_friendly, dog_friendly, apartment_friendly, urgency, rehoming_reason, temperament_summary, story, gallery_urls, kvkk_consent, status, published_animal_slug, reviewer_note, created_at";
+
+export const MANAGED_USER_SELECT_COLUMNS =
+  "id, email, full_name, university_department, role";
+
+export const AUDIT_LOG_SELECT_COLUMNS =
+  "id, actor_masked, actor_role, category, action, target_summary, severity, created_at";
+
+export const KVKK_REQUEST_SELECT_COLUMNS =
+  "id, user_id, user_name_masked, status, reason, created_at";
+
+export interface DbManagedUserRow {
   id: string;
   email: string | null;
   full_name: string;
-  phone: string | null;
   university_department: string | null;
   role: Exclude<UserRole, "guest">;
+}
+
+export interface DbProfileRow extends DbManagedUserRow {
+  phone: string | null;
   preferences: Partial<UserPreferences> | null;
   created_at: string;
   updated_at: string;
@@ -79,7 +106,7 @@ export interface DbAnimalRow {
   species: AnimalSpecies;
   age_months: number;
   gender: AnimalGender;
-  shoulder_height_cm: number | null;
+  shoulder_height_cm?: number | null;
   size_label: string;
   sterilized: boolean;
   vaccinated: boolean;
@@ -95,13 +122,13 @@ export interface DbAnimalRow {
   story: string;
   location_note: string;
   status: AnimalStatus | "taslak";
-  r2_image_key: string | null;
+  r2_image_key?: string | null;
   image_url: string | null;
   gallery_urls: string[] | null;
-  r2_keys: string[] | null;
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
+  r2_keys?: string[] | null;
+  created_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface DbApplicationRow {
@@ -130,8 +157,8 @@ export interface DbCampaignRow {
   collected_amount_try: number;
   permit_reference: string;
   category: "tedavi" | "mama" | "kisirlastirma";
-  is_active: boolean;
-  created_at: string;
+  is_active?: boolean;
+  created_at?: string;
 }
 
 export interface DbNewsPostRow {
@@ -139,12 +166,12 @@ export interface DbNewsPostRow {
   slug: string;
   title: string;
   excerpt: string;
-  content: string | null;
+  content?: string | null;
   category: NewsCategory;
   published_at: string;
   read_time: string;
   photos: string[] | null;
-  is_published: boolean;
+  is_published?: boolean;
 }
 
 export interface DbRehomingRequestRow {
@@ -196,16 +223,6 @@ export interface DbSiteSettingsRow {
   id: string;
   site_content: Partial<SiteContentSettings> | null;
   donation_settings: Partial<DonationSettingsData> | null;
-}
-
-export interface DbContactMessageRow {
-  id: string;
-  full_name: string;
-  email: string;
-  topic: ContactTopic;
-  message: string;
-  kvkk_consent: boolean;
-  created_at: string;
 }
 
 export interface DbKvkkDeletionRequestRow {
@@ -315,6 +332,16 @@ export function mapProfileRowToUser(row: DbProfileRow): DemoUser {
   };
 }
 
+export function mapManagedUserSummaryToDomain(row: DbManagedUserRow): DemoUser {
+  return {
+    id: row.id,
+    name: row.full_name,
+    email: row.email ?? "",
+    role: row.role,
+    department: row.university_department ?? undefined,
+  };
+}
+
 export function mapAnimalRowToDomain(row: DbAnimalRow): Animal {
   const gallery = Array.isArray(row.gallery_urls)
     ? row.gallery_urls.filter(Boolean)
@@ -331,7 +358,7 @@ export function mapAnimalRowToDomain(row: DbAnimalRow): Animal {
     species: row.species,
     ageMonths: row.age_months,
     gender: row.gender,
-    shoulderHeightCm: row.shoulder_height_cm,
+    shoulderHeightCm: row.shoulder_height_cm ?? null,
     sizeLabel: row.size_label,
     sterilized: row.sterilized,
     vaccinated: row.vaccinated,
@@ -349,26 +376,33 @@ export function mapAnimalRowToDomain(row: DbAnimalRow): Animal {
     status: safeStatus,
     imageUrl,
     galleryUrls: gallery.length > 0 ? gallery : [imageUrl],
-    r2ImageKey: row.r2_image_key ?? row.r2_keys?.[0] ?? undefined,
   };
 }
 
 export function mapApplicationRowToDomain(
-  row: DbApplicationRow
+  row: DbApplicationRow,
+  options?: { maskContactPii?: boolean; currentUserId?: string }
 ): AdoptionApplication {
   const animalMeta = Array.isArray(row.animals)
     ? row.animals[0]
     : row.animals;
+  const isSelf = Boolean(
+    options?.currentUserId && row.applicant_id === options.currentUserId
+  );
+  const isClosed = row.status === "onaylandi" || row.status === "reddedildi";
+  const shouldMask = Boolean(options?.maskContactPii && isClosed && !isSelf);
 
   return {
     id: row.id,
     animalId: row.animal_id,
     animalName: animalMeta?.name ?? "Kampüs Dostu",
     animalSlug: animalMeta?.slug ?? "",
-    applicantId: row.applicant_id ?? "anonymized",
+    applicantId: isSelf && row.applicant_id ? row.applicant_id : "",
     applicantName: row.applicant_name,
-    applicantEmail: row.applicant_email,
-    applicantPhone: row.applicant_phone,
+    applicantEmail: shouldMask
+      ? maskEmailAddress(row.applicant_email)
+      : row.applicant_email,
+    applicantPhone: shouldMask ? "" : row.applicant_phone,
     housingType: row.housing_type,
     hasOtherPets: row.has_other_pets,
     experienceNote: row.experience_note,
@@ -407,14 +441,21 @@ export function mapNewsPostRowToDomain(row: DbNewsPostRow): NewsPost {
 }
 
 export function mapRehomingRowToDomain(
-  row: DbRehomingRequestRow
+  row: DbRehomingRequestRow,
+  options?: { maskContactPii?: boolean; currentUserId?: string }
 ): RehomingRequest {
+  const isSelf = Boolean(
+    options?.currentUserId && row.requester_id === options.currentUserId
+  );
+  const isClosed = row.status !== "incelemede";
+  const shouldMask = Boolean(options?.maskContactPii && isClosed && !isSelf);
+
   return {
     id: row.id,
-    requesterId: row.requester_id ?? "anonymized",
+    requesterId: isSelf && row.requester_id ? row.requester_id : "",
     ownerName: row.owner_name,
-    ownerEmail: row.owner_email,
-    ownerPhone: row.owner_phone,
+    ownerEmail: shouldMask ? maskEmailAddress(row.owner_email) : row.owner_email,
+    ownerPhone: shouldMask ? "" : row.owner_phone,
     animalName: row.animal_name,
     species: row.species,
     ageMonths: row.age_months,
@@ -454,20 +495,6 @@ export function mapAuditLogRowToDomain(row: DbAuditLogRow): AuditLogEntry {
     action: row.action,
     targetSummary: row.target_summary,
     severity: row.severity,
-  };
-}
-
-export function mapContactMessageRowToDomain(
-  row: DbContactMessageRow
-): ContactMessage {
-  return {
-    id: row.id,
-    fullName: row.full_name,
-    email: row.email,
-    topic: row.topic,
-    message: row.message,
-    kvkkConsent: row.kvkk_consent,
-    createdAt: formatDateOnly(row.created_at),
   };
 }
 
@@ -716,19 +743,18 @@ export async function loadSupabaseBootstrapData(actor: ServerActorContext) {
     usersRes,
     auditRes,
     kvkkRes,
-    contactRes,
   ] = await Promise.all([
     client
       .from("animals")
-      .select("*")
+      .select(ANIMAL_SELECT_COLUMNS)
       .order("created_at", { ascending: false }),
     client
       .from("donation_campaigns")
-      .select("*")
+      .select(CAMPAIGN_SELECT_COLUMNS)
       .order("created_at", { ascending: true }),
     client
       .from("news_posts")
-      .select("*")
+      .select(isStaff ? NEWS_DETAIL_SELECT_COLUMNS : NEWS_SUMMARY_SELECT_COLUMNS)
       .order("published_at", { ascending: false }),
     client
       .from("site_settings")
@@ -739,11 +765,11 @@ export async function loadSupabaseBootstrapData(actor: ServerActorContext) {
       ? isStaff
         ? client
             .from("adoption_applications")
-            .select("*, animals(name, slug)")
+            .select(APPLICATION_SELECT_COLUMNS)
             .order("created_at", { ascending: false })
         : client
             .from("adoption_applications")
-            .select("*, animals(name, slug)")
+            .select(APPLICATION_SELECT_COLUMNS)
             .eq("applicant_id", actor.user.id)
             .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as DbApplicationRow[], error: null }),
@@ -751,26 +777,24 @@ export async function loadSupabaseBootstrapData(actor: ServerActorContext) {
       ? isStaff
         ? client
             .from("rehoming_requests")
-            .select("*")
+            .select(REHOMING_SELECT_COLUMNS)
             .order("created_at", { ascending: false })
         : client
             .from("rehoming_requests")
-            .select("*")
+            .select(REHOMING_SELECT_COLUMNS)
             .eq("requester_id", actor.user.id)
             .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as DbRehomingRequestRow[], error: null }),
     isAdmin
       ? client
           .from("profiles")
-          .select(
-            "id, email, full_name, phone, university_department, role, preferences, created_at, updated_at"
-          )
+          .select(MANAGED_USER_SELECT_COLUMNS)
           .order("created_at", { ascending: true })
-      : Promise.resolve({ data: [] as DbProfileRow[], error: null }),
+      : Promise.resolve({ data: [] as DbManagedUserRow[], error: null }),
     isAdmin
       ? client
           .from("audit_logs")
-          .select("*")
+          .select(AUDIT_LOG_SELECT_COLUMNS)
           .order("created_at", { ascending: false })
           .limit(100)
       : Promise.resolve({ data: [] as DbAuditLogRow[], error: null }),
@@ -778,59 +802,65 @@ export async function loadSupabaseBootstrapData(actor: ServerActorContext) {
       ? isAdmin
         ? client
             .from("kvkk_deletion_requests")
-            .select("*")
+            .select(KVKK_REQUEST_SELECT_COLUMNS)
             .order("created_at", { ascending: false })
         : client
             .from("kvkk_deletion_requests")
-            .select("*")
+            .select(KVKK_REQUEST_SELECT_COLUMNS)
             .eq("user_id", actor.user.id)
             .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as DbKvkkDeletionRequestRow[], error: null }),
-    isStaff
-      ? client
-          .from("contact_messages")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(100)
-      : Promise.resolve({ data: [] as DbContactMessageRow[], error: null }),
   ]);
 
   const { siteContent, donationSettings } = resolveSiteSettings(
     settingsRes.data ?? null
   );
+  const demoAuthEnabled = isDemoAuthEnabled();
+  const maskClosedPiiForStaff = actor.role === "volunteer";
+  const currentUserId = actor.user?.id;
 
   return {
     mode: "supabase" as const,
-    demoAuthEnabled: isDemoAuthEnabled(),
-    r2Enabled: isR2ServerConfigured(),
+    ...(demoAuthEnabled ? { demoAuthEnabled: true } : {}),
     currentUser: actor.user,
     animals: (animalsRes.data ?? []).map((row) =>
-      mapAnimalRowToDomain(row as DbAnimalRow)
-    ),
-    applications: (applicationsRes.data ?? []).map((row) =>
-      mapApplicationRowToDomain(row as DbApplicationRow)
+      mapAnimalRowToDomain(row as unknown as DbAnimalRow)
     ),
     campaigns: (campaignsRes.data ?? []).map((row) =>
-      mapCampaignRowToDomain(row as DbCampaignRow)
+      mapCampaignRowToDomain(row as unknown as DbCampaignRow)
     ),
     newsPosts: (newsRes.data ?? []).map((row) =>
-      mapNewsPostRowToDomain(row as DbNewsPostRow)
+      mapNewsPostRowToDomain(row as unknown as DbNewsPostRow)
     ),
-    rehomingRequests: (rehomingRes.data ?? []).map((row) =>
-      mapRehomingRowToDomain(row as DbRehomingRequestRow)
-    ),
-    managedUsers: (usersRes.data ?? []).map((row) =>
-      mapProfileRowToUser(row as DbProfileRow)
-    ),
-    auditLogs: (auditRes.data ?? []).map((row) =>
-      mapAuditLogRowToDomain(row as DbAuditLogRow)
-    ),
-    kvkkRequests: (kvkkRes.data ?? []).map((row) =>
-      mapKvkkRequestRowToDomain(row as DbKvkkDeletionRequestRow)
-    ),
-    contactMessages: (contactRes.data ?? []).map((row) =>
-      mapContactMessageRowToDomain(row as DbContactMessageRow)
-    ),
+    ...(actor.user
+      ? {
+          applications: (applicationsRes.data ?? []).map((row) =>
+            mapApplicationRowToDomain(row as unknown as DbApplicationRow, {
+              maskContactPii: maskClosedPiiForStaff,
+              currentUserId,
+            })
+          ),
+          rehomingRequests: (rehomingRes.data ?? []).map((row) =>
+            mapRehomingRowToDomain(row as unknown as DbRehomingRequestRow, {
+              maskContactPii: maskClosedPiiForStaff,
+              currentUserId,
+            })
+          ),
+          kvkkRequests: (kvkkRes.data ?? []).map((row) =>
+            mapKvkkRequestRowToDomain(row as unknown as DbKvkkDeletionRequestRow)
+          ),
+        }
+      : {}),
+    ...(isAdmin
+      ? {
+          managedUsers: (usersRes.data ?? []).map((row) =>
+            mapManagedUserSummaryToDomain(row as unknown as DbManagedUserRow)
+          ),
+          auditLogs: (auditRes.data ?? []).map((row) =>
+            mapAuditLogRowToDomain(row as unknown as DbAuditLogRow)
+          ),
+        }
+      : {}),
     siteContent,
     donationSettings,
   };

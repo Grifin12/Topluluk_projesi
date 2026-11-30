@@ -67,7 +67,6 @@ export interface Animal {
   status: AnimalStatus;
   imageUrl: string;
   galleryUrls?: string[];
-  r2ImageKey?: string;
 }
 
 export type ApplicationStatus =
@@ -206,16 +205,6 @@ export type ContactTopic =
   | "sahiplendirme"
   | "yarali_hayvan"
   | "isbirligi";
-
-export interface ContactMessage {
-  id: string;
-  fullName: string;
-  email: string;
-  topic: ContactTopic;
-  message: string;
-  kvkkConsent: boolean;
-  createdAt: string;
-}
 
 export interface KvkkDeletionRequest {
   id: string;

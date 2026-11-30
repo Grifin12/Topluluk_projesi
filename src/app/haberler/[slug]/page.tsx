@@ -7,6 +7,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   DbNewsPostRow,
   mapNewsPostRowToDomain,
+  NEWS_DETAIL_SELECT_COLUMNS,
 } from "@/services/supabase-repository";
 import { NewsDetailClient } from "@/components/NewsDetailClient";
 import type { DataMode, NewsPost } from "@/types/domain";
@@ -20,7 +21,7 @@ async function findNewsPostBySlug(slug: string): Promise<{
     if (supabase) {
       const { data, error } = await supabase
         .from("news_posts")
-        .select("*")
+        .select(NEWS_DETAIL_SELECT_COLUMNS)
         .eq("slug", slug)
         .maybeSingle<DbNewsPostRow>();
 

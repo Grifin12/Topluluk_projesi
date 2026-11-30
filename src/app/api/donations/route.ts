@@ -7,6 +7,7 @@ import {
 } from "@/lib/schemas/forms";
 import { maskIban } from "@/lib/security";
 import {
+  CAMPAIGN_SELECT_COLUMNS,
   DbCampaignRow,
   DbSiteSettingsRow,
   getServerActorContext,
@@ -44,7 +45,7 @@ export async function GET() {
     const [campaignsRes, settingsRes] = await Promise.all([
       actor.supabase!
         .from("donation_campaigns")
-        .select("*")
+        .select(CAMPAIGN_SELECT_COLUMNS)
         .order("created_at", { ascending: true }),
       actor.supabase!
         .from("site_settings")
@@ -64,7 +65,7 @@ export async function GET() {
     return jsonNoStore({
       ok: true,
       campaigns: (campaignsRes.data ?? []).map((row) =>
-        mapCampaignRowToDomain(row as DbCampaignRow)
+        mapCampaignRowToDomain(row as unknown as DbCampaignRow)
       ),
       donationSettings,
     });
@@ -121,7 +122,7 @@ export async function POST(request: Request) {
         collected_amount_try: input.collectedAmountTry,
         is_active: true,
       })
-      .select("*")
+      .select(CAMPAIGN_SELECT_COLUMNS)
       .single<DbCampaignRow>();
 
     if (error || !data) {
@@ -323,7 +324,7 @@ export async function PATCH(request: Request) {
         collected_amount_try: input.collectedAmountTry,
       })
       .eq("id", input.campaignId)
-      .select("*")
+      .select(CAMPAIGN_SELECT_COLUMNS)
       .maybeSingle<DbCampaignRow>();
 
     if (error || !data) {
