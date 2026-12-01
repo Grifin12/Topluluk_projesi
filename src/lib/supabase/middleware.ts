@@ -7,6 +7,8 @@ export async function handleSessionMiddleware(
   request: NextRequest
 ): Promise<NextResponse> {
   const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-supabase-user-id");
+  requestHeaders.delete("x-demo-verified-role");
   const supabaseConfig = getSupabaseConfig();
 
   if (supabaseConfig) {

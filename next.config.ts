@@ -44,13 +44,7 @@ const r2Media = parseOriginAndPattern(
   process.env.NEXT_PUBLIC_R2_PUBLIC_BASE_URL
 );
 
-const r2AccountId = process.env.R2_ACCOUNT_ID?.trim();
-const r2UploadOrigin =
-  r2AccountId &&
-  !r2AccountId.includes("YOUR_") &&
-  /^[a-z0-9-]+$/i.test(r2AccountId)
-    ? `https://${r2AccountId}.r2.cloudflarestorage.com`
-    : "https://*.r2.cloudflarestorage.com";
+const r2UploadOrigin = "https://*.r2.cloudflarestorage.com";
 
 const dynamicOrigins = Array.from(
   new Set(

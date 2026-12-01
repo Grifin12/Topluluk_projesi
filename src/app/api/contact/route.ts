@@ -35,18 +35,7 @@ export async function POST(request: Request) {
     }
 
     const input = parsed.data;
-    const writer = actor.user ? actor.supabase! : actor.adminClient;
-    if (!writer) {
-      return jsonNoStore(
-        {
-          ok: false,
-          error: "İletişim formu sunucu yazma servisi hazır değil.",
-        },
-        { status: 503 }
-      );
-    }
-
-    const { error } = await writer.from("contact_messages").insert({
+    const { error } = await actor.supabase!.from("contact_messages").insert({
       sender_id: actor.user?.id ?? null,
       full_name: input.fullName,
       email: input.email,

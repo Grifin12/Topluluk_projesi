@@ -196,6 +196,7 @@ export interface DemoStoreValue {
   createKvkkDeletionRequest: (reason?: string) => Promise<ActionResult>;
   resolveKvkkDeletionRequest: (requestId: string) => Promise<ActionResult>;
   recordKvkkExportLog: () => void;
+  loadAdminData: (role: "volunteer" | "admin") => Promise<void>;
   resetDemoData: () => Promise<void>;
 }
 
@@ -521,7 +522,6 @@ export function DemoStoreProvider({
     if (Array.isArray(boot.campaigns)) setCampaigns(boot.campaigns);
     if (Array.isArray(boot.newsPosts)) setNewsPosts(boot.newsPosts);
     setApplications(Array.isArray(boot.applications) ? boot.applications : []);
-    setManagedUsers(Array.isArray(boot.managedUsers) ? boot.managedUsers : []);
     setRehomingRequests(
       Array.isArray(boot.rehomingRequests) ? boot.rehomingRequests : []
     );
@@ -556,9 +556,17 @@ export function DemoStoreProvider({
         setOnlineDonationPreviewEnabledState(false);
       }
     }
-    setAuditLogs(
-      Array.isArray(boot.auditLogs) ? boot.auditLogs.slice(0, 200) : []
-    );
+    if (!boot.currentUser || boot.currentUser.role !== "admin") {
+      setManagedUsers([]);
+      setAuditLogs([]);
+    } else {
+      if (Array.isArray(boot.managedUsers)) {
+        setManagedUsers(boot.managedUsers);
+      }
+      if (Array.isArray(boot.auditLogs)) {
+        setAuditLogs(boot.auditLogs.slice(0, 200));
+      }
+    }
   }, []);
 
   const refreshFromBootstrap = useCallback(async () => {
@@ -1950,6 +1958,91 @@ export function DemoStoreProvider({
     );
   };
 
+  const loadAdminData = useCallback(
+    async (role: "volunteer" | "admin") => {
+      if (dataMode !== "supabase") return;
+
+      try {
+        const staffRequests = [
+          fetch("/api/applications", { cache: "no-store" }),
+          fetch("/api/rehoming", { cache: "no-store" }),
+          fetch("/api/news", { cache: "no-store" }),
+        ];
+        const adminRequests =
+          role === "admin"
+            ? [
+                fetch("/api/admin/users", { cache: "no-store" }),
+                fetch("/api/admin/audit-logs", { cache: "no-store" }),
+              ]
+            : [];
+
+        const [appsRes, rehomingRes, newsRes, usersRes, auditRes] =
+          await Promise.all([...staffRequests, ...adminRequests]);
+
+        if (appsRes?.ok) {
+          const body = (await appsRes.json().catch(() => ({}))) as {
+            ok?: boolean;
+            applications?: AdoptionApplication[];
+          };
+          if (body.ok !== false && Array.isArray(body.applications)) {
+            setApplications(body.applications);
+          }
+        }
+
+        if (rehomingRes?.ok) {
+          const body = (await rehomingRes.json().catch(() => ({}))) as {
+            ok?: boolean;
+            rehomingRequests?: RehomingRequest[];
+          };
+          if (body.ok !== false && Array.isArray(body.rehomingRequests)) {
+            setRehomingRequests(body.rehomingRequests);
+          }
+        }
+
+        if (newsRes?.ok) {
+          const body = (await newsRes.json().catch(() => ({}))) as {
+            ok?: boolean;
+            newsPosts?: NewsPost[];
+          };
+          if (body.ok !== false && Array.isArray(body.newsPosts)) {
+            setNewsPosts(body.newsPosts);
+          }
+        }
+
+        if (role === "admin") {
+          if (usersRes?.ok) {
+            const body = (await usersRes.json().catch(() => ({}))) as {
+              ok?: boolean;
+              users?: DemoUser[];
+              kvkkRequests?: KvkkDeletionRequest[];
+            };
+            if (body.ok !== false) {
+              if (Array.isArray(body.users)) {
+                setManagedUsers(body.users);
+              }
+              if (Array.isArray(body.kvkkRequests)) {
+                setKvkkRequests(body.kvkkRequests);
+              }
+            }
+          }
+
+          if (auditRes?.ok) {
+            const body = (await auditRes.json().catch(() => ({}))) as {
+              ok?: boolean;
+              auditLogs?: AuditLogEntry[];
+            };
+            if (body.ok !== false && Array.isArray(body.auditLogs)) {
+              setAuditLogs(body.auditLogs.slice(0, 200));
+            }
+          }
+        }
+      } catch {
+        // Ignore transient fetch failures; existing state remains intact
+      }
+    },
+    [dataMode]
+  );
+
   const resetDemoData = async () => {
     if (dataMode === "supabase") {
       await refreshFromBootstrap();
@@ -2048,6 +2141,7 @@ export function DemoStoreProvider({
         createKvkkDeletionRequest,
         resolveKvkkDeletionRequest,
         recordKvkkExportLog,
+        loadAdminData,
         resetDemoData,
       }}
     >

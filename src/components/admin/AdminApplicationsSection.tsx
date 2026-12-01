@@ -103,6 +103,9 @@ export function AdminApplicationsSection({
         <div className="space-y-4">
           {filteredApplications.map((app) => {
             const meta = getApplicationStatusMeta(app.status);
+            const isFinalized =
+              app.status === "onaylandi" || app.status === "reddedildi";
+            const volunteerLocked = isFinalized && !isAdmin;
             const noteVal =
               noteDrafts[app.id] !== undefined
                 ? noteDrafts[app.id]
@@ -165,6 +168,7 @@ export function AdminApplicationsSection({
                   <input
                     type="text"
                     maxLength={500}
+                    disabled={volunteerLocked}
                     aria-label={`${app.applicantName} için değerlendirme notu`}
                     value={noteVal}
                     onChange={(e) =>
@@ -174,16 +178,27 @@ export function AdminApplicationsSection({
                       }))
                     }
                     placeholder="Gönüllü / Kurul değerlendirme notu (üyenin Hesabım sayfasında görünür)..."
-                    className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                    className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                   />
                   <button
                     type="button"
+                    disabled={volunteerLocked}
                     onClick={() => handleSaveAppNoteOnly(app.id, app.status)}
-                    className="rounded-lg border border-[#DDE3EE] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#141829] hover:bg-slate-200"
+                    className="rounded-lg border border-[#DDE3EE] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#141829] hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Notu Kaydet
                   </button>
                 </div>
+
+                {volunteerLocked && (
+                  <p className="text-[11px] text-[#475569] flex items-center gap-1.5">
+                    <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>
+                      Kesinleşmiş başvuru kararları ve notları gönüllü rolü
+                      tarafından değiştirilemez (yalnızca Admin).
+                    </span>
+                  </p>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <span className="text-xs text-[#475569]">
@@ -199,7 +214,8 @@ export function AdminApplicationsSection({
                   ).map((st) => {
                     const adminRequired =
                       st === "onaylandi" || st === "reddedildi";
-                    const locked = adminRequired && !isAdmin;
+                    const locked =
+                      volunteerLocked || (adminRequired && !isAdmin);
                     return (
                       <button
                         key={st}
@@ -207,7 +223,9 @@ export function AdminApplicationsSection({
                         disabled={locked}
                         onClick={() => handleAppDecision(app.id, st)}
                         title={
-                          locked
+                          volunteerLocked
+                            ? "Kesinleşmiş başvurular gönüllü tarafından değiştirilemez"
+                            : locked
                             ? "Kesin karar yalnızca Yönetim Kurulu (Admin) yetkisindedir"
                             : undefined
                         }

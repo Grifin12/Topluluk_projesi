@@ -100,6 +100,17 @@ export async function PATCH(
       );
     }
 
+    if (actor.role === "volunteer" && existing.status !== "incelemede") {
+      return jsonNoStore(
+        {
+          ok: false,
+          error:
+            "Sonuçlandırılmış yuva talepleri gönüllü tarafından değiştirilemez.",
+        },
+        { status: 403 }
+      );
+    }
+
     let publishedAnimal = undefined;
     let publishedSlug = existing.published_animal_slug ?? null;
     let createdAnimalId: string | null = null;
@@ -155,14 +166,20 @@ export async function PATCH(
       publishedAnimal = mapAnimalRowToDomain(insertedAnimal);
     }
 
-    const { data: updated, error: updateErr } = await actor.supabase!
+    let updateQuery = actor.supabase!
       .from("rehoming_requests")
       .update({
         status,
         ...(reviewerNote !== undefined ? { reviewer_note: reviewerNote } : {}),
         ...(publishedSlug ? { published_animal_slug: publishedSlug } : {}),
       })
-      .eq("id", id)
+      .eq("id", id);
+
+    if (actor.role === "volunteer") {
+      updateQuery = updateQuery.eq("status", "incelemede");
+    }
+
+    const { data: updated, error: updateErr } = await updateQuery
       .select(REHOMING_SELECT_COLUMNS)
       .single<DbRehomingRequestRow>();
 

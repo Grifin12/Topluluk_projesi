@@ -99,9 +99,13 @@ export async function POST(request: Request) {
       .eq("id", input.animalId)
       .maybeSingle<{ id: string; name: string; slug: string; status: string }>();
 
-    if (!animalRow || animalRow.status === "taslak") {
+    if (
+      !animalRow ||
+      animalRow.status === "taslak" ||
+      animalRow.status === "yuva_buldu"
+    ) {
       return jsonNoStore(
-        { ok: false, error: "Başvuru yapılmak istenen ilan bulunamadı." },
+        { ok: false, error: "Bu ilan için başvuru alınmamaktadır." },
         { status: 404 }
       );
     }

@@ -70,6 +70,9 @@ export async function POST(request: Request) {
   const notReady = requireSupabaseReady(actor);
   if (notReady) return notReady;
 
+  const denied = requireRole(actor, ["member", "volunteer", "admin"]);
+  if (denied) return denied;
+
   try {
     const rawBody: unknown = await request.json();
     const parsed = rehomingRequestSchema.safeParse(rawBody);
@@ -86,21 +89,10 @@ export async function POST(request: Request) {
     }
 
     const input = parsed.data;
-    const dbClient = actor.user ? actor.supabase! : actor.adminClient;
-    if (!dbClient) {
-      return jsonNoStore(
-        {
-          ok: false,
-          error: "Talep göndermek için giriş yapmanız gerekiyor.",
-        },
-        { status: 401 }
-      );
-    }
-
-    const { data, error } = await dbClient
+    const { data, error } = await actor.supabase!
       .from("rehoming_requests")
       .insert({
-        requester_id: actor.user?.id ?? null,
+        requester_id: actor.user!.id,
         owner_name: input.ownerName,
         owner_email: input.ownerEmail,
         owner_phone: input.ownerPhone,

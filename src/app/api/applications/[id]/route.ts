@@ -87,13 +87,46 @@ export async function PATCH(
       );
     }
 
-    const { data, error } = await actor.supabase!
+    const { data: existing } = await actor.supabase!
+      .from("adoption_applications")
+      .select("id, status")
+      .eq("id", id)
+      .maybeSingle<{ id: string; status: DbApplicationRow["status"] }>();
+
+    if (!existing) {
+      return jsonNoStore(
+        { ok: false, error: "Başvuru bulunamadı." },
+        { status: 404 }
+      );
+    }
+
+    if (
+      actor.role === "volunteer" &&
+      (existing.status === "onaylandi" || existing.status === "reddedildi")
+    ) {
+      return jsonNoStore(
+        {
+          ok: false,
+          error:
+            "Kesinleşmiş başvuru kararları gönüllü tarafından değiştirilemez.",
+        },
+        { status: 403 }
+      );
+    }
+
+    let updateQuery = actor.supabase!
       .from("adoption_applications")
       .update({
         status,
         ...(reviewerNote !== undefined ? { reviewer_note: reviewerNote } : {}),
       })
-      .eq("id", id)
+      .eq("id", id);
+
+    if (actor.role === "volunteer") {
+      updateQuery = updateQuery.in("status", ["inceleniyor", "on_gorusme"]);
+    }
+
+    const { data, error } = await updateQuery
       .select(APPLICATION_SELECT_COLUMNS)
       .maybeSingle<DbApplicationRow>();
 

@@ -99,6 +99,7 @@ export function AdminPanelClient({
     auditLogs,
     isHydrated,
     loginAsRole,
+    loadAdminData,
     resetDemoData,
   } = useDemoStore();
 
@@ -115,11 +116,26 @@ export function AdminPanelClient({
     clientRole !== "volunteer" &&
     clientRole !== "admin";
 
+  // Sunucu tarafından doğrulanmış rol ile aktif oturum rolü senkronize edilir;
+  // istemci durumu hiçbir koşulda serverRole üzerine çıkamaz.
+  const effectiveRole: "volunteer" | "admin" | null =
+    clientRole === "admin" && serverRole === "admin"
+      ? "admin"
+      : clientRole === "volunteer" ||
+        (clientRole === "admin" && serverRole === "volunteer")
+      ? "volunteer"
+      : null;
+
   useEffect(() => {
     if (!needsDemoRoleSync || syncedServerRoleRef.current) return;
     syncedServerRoleRef.current = true;
     void loginAsRole(serverRole);
   }, [needsDemoRoleSync, serverRole, loginAsRole]);
+
+  useEffect(() => {
+    if (!isHydrated || dataMode !== "supabase" || !effectiveRole) return;
+    void loadAdminData(effectiveRole);
+  }, [isHydrated, dataMode, effectiveRole, loadAdminData]);
 
   const handleSwitchRole = async (nextRole: "volunteer" | "admin") => {
     if (!demoAuthEnabled) return;
@@ -140,16 +156,6 @@ export function AdminPanelClient({
       </div>
     );
   }
-
-  // Sunucu tarafından doğrulanmış rol ile aktif oturum rolü senkronize edilir;
-  // istemci durumu hiçbir koşulda serverRole üzerine çıkamaz.
-  const effectiveRole: "volunteer" | "admin" | null =
-    clientRole === "admin" && serverRole === "admin"
-      ? "admin"
-      : clientRole === "volunteer" ||
-        (clientRole === "admin" && serverRole === "volunteer")
-      ? "volunteer"
-      : null;
 
   if (!effectiveRole) {
     if (needsDemoRoleSync) {

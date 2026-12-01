@@ -113,5 +113,9 @@ export function isR2ServerConfigured(): boolean {
 }
 
 export function isDemoAuthEnabled(): boolean {
-  return process.env.ENABLE_DEMO_AUTH === "true";
+  return (
+    process.env.ENABLE_DEMO_AUTH === "true" &&
+    process.env.NODE_ENV !== "production" &&
+    !isSupabaseConfigured()
+  );
 }

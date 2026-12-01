@@ -9,6 +9,7 @@ import {
   getServerActorContext,
   jsonNoStore,
   requireRole,
+  requireSupabaseReady,
   verifySameOrigin,
 } from "@/services/supabase-repository";
 
@@ -35,6 +36,9 @@ export async function POST(request: Request) {
   }
 
   const actor = await getServerActorContext();
+  const notReady = requireSupabaseReady(actor);
+  if (notReady) return notReady;
+
   const authDenied = requireRole(actor, ["volunteer", "admin"]);
   if (authDenied) {
     return authDenied;
@@ -60,6 +64,16 @@ export async function POST(request: Request) {
           error: parsed.error.issues[0]?.message ?? "Geçersiz yükleme isteği.",
         },
         { status: 400 }
+      );
+    }
+
+    if (parsed.data.folder === "news" && actor.role !== "admin") {
+      return jsonNoStore(
+        {
+          ok: false,
+          error: "Haber medyası yükleme yetkisi yalnızca Admin rolüne aittir.",
+        },
+        { status: 403 }
       );
     }
 

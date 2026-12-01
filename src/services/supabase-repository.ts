@@ -1,11 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import {
   DEFAULT_SITE_CONTENT,
   DEFAULT_USER_PREFERENCES,
   siteConfig,
 } from "@/config/site";
 import { DEMO_ROLE_COOKIE, verifyDemoRoleToken } from "@/lib/demo-auth";
+import {
+  adminDonationSettingsSchema,
+  adminSiteContentSchema,
+} from "@/lib/schemas/forms";
 import { maskEmailAddress, maskPersonName, sanitizeSafeText } from "@/lib/security";
 import {
   isDemoAuthEnabled,
@@ -398,7 +403,9 @@ export function mapApplicationRowToDomain(
     animalName: animalMeta?.name ?? "Kampüs Dostu",
     animalSlug: animalMeta?.slug ?? "",
     applicantId: isSelf && row.applicant_id ? row.applicant_id : "",
-    applicantName: row.applicant_name,
+    applicantName: shouldMask
+      ? maskPersonName(row.applicant_name)
+      : row.applicant_name,
     applicantEmail: shouldMask
       ? maskEmailAddress(row.applicant_email)
       : row.applicant_email,
@@ -453,7 +460,7 @@ export function mapRehomingRowToDomain(
   return {
     id: row.id,
     requesterId: isSelf && row.requester_id ? row.requester_id : "",
-    ownerName: row.owner_name,
+    ownerName: shouldMask ? maskPersonName(row.owner_name) : row.owner_name,
     ownerEmail: shouldMask ? maskEmailAddress(row.owner_email) : row.owner_email,
     ownerPhone: shouldMask ? "" : row.owner_phone,
     animalName: row.animal_name,
@@ -513,33 +520,55 @@ export function mapKvkkRequestRowToDomain(
 
 export function verifySameOrigin(request: Request): boolean {
   const secFetchSite = request.headers.get("sec-fetch-site");
-  if (secFetchSite && secFetchSite === "cross-site") {
+  if (
+    secFetchSite &&
+    (secFetchSite === "cross-site" || secFetchSite === "same-site")
+  ) {
     return false;
   }
 
   const host =
-    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
-    request.headers.get("host");
+    request.headers.get("host")?.trim() ||
+    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   if (!host) {
     return false;
   }
 
-  const origin = request.headers.get("origin");
-  if (origin) {
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+
+  const isValidSourceUrl = (rawUrl: string): boolean => {
     try {
-      return new URL(origin).host === host;
+      const parsed = new URL(rawUrl);
+      if (parsed.host !== host) {
+        return false;
+      }
+      if (process.env.NODE_ENV === "production") {
+        const isLocalHost =
+          parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+        if (isLocalHost) {
+          return parsed.protocol === "http:" || parsed.protocol === "https:";
+        }
+        const expectedProto = `${forwardedProto || "https"}:`;
+        return parsed.protocol === "https:" && parsed.protocol === expectedProto;
+      }
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
     } catch {
       return false;
     }
+  };
+
+  const origin = request.headers.get("origin");
+  if (origin) {
+    return isValidSourceUrl(origin);
   }
 
   const referer = request.headers.get("referer");
   if (referer) {
-    try {
-      return new URL(referer).host === host;
-    } catch {
-      return false;
-    }
+    return isValidSourceUrl(referer);
   }
 
   return process.env.NODE_ENV !== "production";
@@ -703,22 +732,57 @@ export async function writeSupabaseAuditLog(
   });
 }
 
+function parseAllowlistedPartial<T extends z.ZodRawShape>(
+  schema: z.ZodObject<T>,
+  raw: unknown
+): Partial<z.infer<z.ZodObject<T>>> {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return {};
+  }
+
+  const whole = schema.partial().safeParse(raw);
+  if (whole.success) {
+    return whole.data as Partial<z.infer<z.ZodObject<T>>>;
+  }
+
+  const record = raw as Record<string, unknown>;
+  const shape = schema.shape as z.ZodRawShape;
+  const picked: Record<string, unknown> = {};
+  for (const key of Object.keys(shape)) {
+    if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+    if (record[key] === undefined) continue;
+    const fieldResult = shape[key].safeParse(record[key]);
+    if (fieldResult.success) {
+      picked[key] = fieldResult.data;
+    }
+  }
+  return picked as Partial<z.infer<z.ZodObject<T>>>;
+}
+
 export function resolveSiteSettings(row: DbSiteSettingsRow | null): {
   siteContent: SiteContentSettings;
   donationSettings: DonationSettingsData;
 } {
-  const rawDonation = row?.donation_settings ?? {};
+  const safeSiteContent = parseAllowlistedPartial(
+    adminSiteContentSchema,
+    row?.site_content
+  );
+  const safeDonation = parseAllowlistedPartial(
+    adminDonationSettingsSchema,
+    row?.donation_settings
+  );
+
   return {
     siteContent: {
       ...DEFAULT_SITE_CONTENT,
-      ...(row?.site_content ?? {}),
+      ...safeSiteContent,
     },
     donationSettings: {
       ...DEFAULT_DONATION_SETTINGS,
-      ...rawDonation,
+      ...safeDonation,
       onlineDonationPreviewEnabled:
-        typeof rawDonation.onlineDonationPreviewEnabled === "boolean"
-          ? rawDonation.onlineDonationPreviewEnabled
+        typeof safeDonation.onlineDonationPreviewEnabled === "boolean"
+          ? safeDonation.onlineDonationPreviewEnabled
           : false,
     },
   };
@@ -730,9 +794,6 @@ export async function loadSupabaseBootstrapData(actor: ServerActorContext) {
     throw new Error("Supabase istemcisi bulunamadı.");
   }
 
-  const isStaff = actor.role === "volunteer" || actor.role === "admin";
-  const isAdmin = actor.role === "admin";
-
   const [
     animalsRes,
     campaignsRes,
@@ -740,8 +801,6 @@ export async function loadSupabaseBootstrapData(actor: ServerActorContext) {
     settingsRes,
     applicationsRes,
     rehomingRes,
-    usersRes,
-    auditRes,
     kvkkRes,
   ] = await Promise.all([
     client
@@ -754,7 +813,7 @@ export async function loadSupabaseBootstrapData(actor: ServerActorContext) {
       .order("created_at", { ascending: true }),
     client
       .from("news_posts")
-      .select(isStaff ? NEWS_DETAIL_SELECT_COLUMNS : NEWS_SUMMARY_SELECT_COLUMNS)
+      .select(NEWS_SUMMARY_SELECT_COLUMNS)
       .order("published_at", { ascending: false }),
     client
       .from("site_settings")
@@ -762,53 +821,25 @@ export async function loadSupabaseBootstrapData(actor: ServerActorContext) {
       .eq("id", "default")
       .maybeSingle<DbSiteSettingsRow>(),
     actor.user
-      ? isStaff
-        ? client
-            .from("adoption_applications")
-            .select(APPLICATION_SELECT_COLUMNS)
-            .order("created_at", { ascending: false })
-        : client
-            .from("adoption_applications")
-            .select(APPLICATION_SELECT_COLUMNS)
-            .eq("applicant_id", actor.user.id)
-            .order("created_at", { ascending: false })
+      ? client
+          .from("adoption_applications")
+          .select(APPLICATION_SELECT_COLUMNS)
+          .eq("applicant_id", actor.user.id)
+          .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as DbApplicationRow[], error: null }),
     actor.user
-      ? isStaff
-        ? client
-            .from("rehoming_requests")
-            .select(REHOMING_SELECT_COLUMNS)
-            .order("created_at", { ascending: false })
-        : client
-            .from("rehoming_requests")
-            .select(REHOMING_SELECT_COLUMNS)
-            .eq("requester_id", actor.user.id)
-            .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] as DbRehomingRequestRow[], error: null }),
-    isAdmin
       ? client
-          .from("profiles")
-          .select(MANAGED_USER_SELECT_COLUMNS)
-          .order("created_at", { ascending: true })
-      : Promise.resolve({ data: [] as DbManagedUserRow[], error: null }),
-    isAdmin
-      ? client
-          .from("audit_logs")
-          .select(AUDIT_LOG_SELECT_COLUMNS)
+          .from("rehoming_requests")
+          .select(REHOMING_SELECT_COLUMNS)
+          .eq("requester_id", actor.user.id)
           .order("created_at", { ascending: false })
-          .limit(100)
-      : Promise.resolve({ data: [] as DbAuditLogRow[], error: null }),
+      : Promise.resolve({ data: [] as DbRehomingRequestRow[], error: null }),
     actor.user
-      ? isAdmin
-        ? client
-            .from("kvkk_deletion_requests")
-            .select(KVKK_REQUEST_SELECT_COLUMNS)
-            .order("created_at", { ascending: false })
-        : client
-            .from("kvkk_deletion_requests")
-            .select(KVKK_REQUEST_SELECT_COLUMNS)
-            .eq("user_id", actor.user.id)
-            .order("created_at", { ascending: false })
+      ? client
+          .from("kvkk_deletion_requests")
+          .select(KVKK_REQUEST_SELECT_COLUMNS)
+          .eq("user_id", actor.user.id)
+          .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as DbKvkkDeletionRequestRow[], error: null }),
   ]);
 
@@ -816,7 +847,6 @@ export async function loadSupabaseBootstrapData(actor: ServerActorContext) {
     settingsRes.data ?? null
   );
   const demoAuthEnabled = isDemoAuthEnabled();
-  const maskClosedPiiForStaff = actor.role === "volunteer";
   const currentUserId = actor.user?.id;
 
   return {
@@ -836,28 +866,16 @@ export async function loadSupabaseBootstrapData(actor: ServerActorContext) {
       ? {
           applications: (applicationsRes.data ?? []).map((row) =>
             mapApplicationRowToDomain(row as unknown as DbApplicationRow, {
-              maskContactPii: maskClosedPiiForStaff,
               currentUserId,
             })
           ),
           rehomingRequests: (rehomingRes.data ?? []).map((row) =>
             mapRehomingRowToDomain(row as unknown as DbRehomingRequestRow, {
-              maskContactPii: maskClosedPiiForStaff,
               currentUserId,
             })
           ),
           kvkkRequests: (kvkkRes.data ?? []).map((row) =>
             mapKvkkRequestRowToDomain(row as unknown as DbKvkkDeletionRequestRow)
-          ),
-        }
-      : {}),
-    ...(isAdmin
-      ? {
-          managedUsers: (usersRes.data ?? []).map((row) =>
-            mapManagedUserSummaryToDomain(row as unknown as DbManagedUserRow)
-          ),
-          auditLogs: (auditRes.data ?? []).map((row) =>
-            mapAuditLogRowToDomain(row as unknown as DbAuditLogRow)
           ),
         }
       : {}),

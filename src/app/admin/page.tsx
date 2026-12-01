@@ -22,14 +22,19 @@ export default async function AdminPage() {
   let serverRole = actor.role;
   const demoEnabled = isDemoAuthEnabled();
 
-  if (serverRole !== "volunteer" && serverRole !== "admin" && demoEnabled) {
+  if (
+    actor.mode === "local" &&
+    serverRole !== "volunteer" &&
+    serverRole !== "admin" &&
+    demoEnabled
+  ) {
     const cookieStore = await cookies();
     const token = cookieStore.get(DEMO_ROLE_COOKIE)?.value;
     serverRole = await verifyDemoRoleToken(token);
   }
 
   if (serverRole !== "volunteer" && serverRole !== "admin") {
-    if (demoEnabled) {
+    if (actor.mode === "local" && demoEnabled) {
       return <AdminAccessGate />;
     }
     if (!actor.user) {

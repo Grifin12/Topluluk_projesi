@@ -1,3 +1,4 @@
+import { isDemoAuthEnabled } from "@/lib/supabase/env";
 import { UserRole } from "@/types/domain";
 
 export const DEMO_ROLE_COOKIE = "egehht_demo_role";
@@ -6,16 +7,17 @@ const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 saat
 const ALLOWED_COOKIE_ROLES = ["member", "volunteer", "admin"] as const;
 export type CookieRole = (typeof ALLOWED_COOKIE_ROLES)[number];
 
-export function isDemoAuthEnabled(): boolean {
-  return process.env.ENABLE_DEMO_AUTH === "true";
-}
+export { isDemoAuthEnabled };
 
 function getSigningSecret(): string | null {
+  if (typeof window !== "undefined") {
+    return null;
+  }
   const envSecret = process.env.DEMO_SESSION_SECRET?.trim();
   if (envSecret) {
-    return envSecret;
+    return envSecret.length >= 32 ? envSecret : null;
   }
-  if (process.env.NODE_ENV !== "production" && isDemoAuthEnabled()) {
+  if (process.env.NODE_ENV === "development" && isDemoAuthEnabled()) {
     return "egehht-faz1-demo-session-key-2017-local-preview";
   }
   return null;
@@ -50,12 +52,15 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 export async function signDemoRoleToken(role: CookieRole): Promise<string> {
+  if (typeof window !== "undefined") {
+    throw new Error("Demo oturum imzalama yalnızca sunucuda çalıştırılabilir.");
+  }
   if (!isDemoAuthEnabled()) {
     throw new Error("Demo kimlik doğrulama bu ortamda devre dışı.");
   }
   const secret = getSigningSecret();
   if (!secret) {
-    throw new Error("DEMO_SESSION_SECRET tanımlı değil.");
+    throw new Error("DEMO_SESSION_SECRET tanımlı değil veya en az 32 karakter değil.");
   }
   const issuedAt = Date.now().toString();
   const payload = `${role}.${issuedAt}`;

@@ -23,6 +23,10 @@ import {
   parseSafeImageSource,
 } from "@/lib/security";
 import { resolveSiteUrl } from "@/lib/site-url";
+import {
+  resolveSiteSettings,
+  verifySameOrigin,
+} from "@/services/supabase-repository";
 
 describe("security helpers", () => {
   afterEach(() => {
@@ -215,23 +219,41 @@ describe("demo-auth & formatters", () => {
     vi.useRealTimers();
   });
 
-  it("disables demo auth unless ENABLE_DEMO_AUTH === 'true'", async () => {
+  it("disables demo auth unless ENABLE_DEMO_AUTH === 'true', non-production, and Supabase unconfigured", async () => {
     vi.stubEnv("ENABLE_DEMO_AUTH", "false");
     expect(isDemoAuthEnabled()).toBe(false);
     await expect(signDemoRoleToken("admin")).rejects.toThrow();
     expect(await verifyDemoRoleToken("admin.123.abc")).toBe("guest");
+
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("ENABLE_DEMO_AUTH", "true");
+    expect(isDemoAuthEnabled()).toBe(false);
+
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://demo.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key-value");
+    expect(isDemoAuthEnabled()).toBe(false);
   });
 
-  it("rejects signing in production without DEMO_SESSION_SECRET", async () => {
+  it("rejects signing in production or with short (<32 chars) DEMO_SESSION_SECRET", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("ENABLE_DEMO_AUTH", "true");
     vi.stubEnv("DEMO_SESSION_SECRET", "");
     await expect(signDemoRoleToken("admin")).rejects.toThrow();
+
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ENABLE_DEMO_AUTH", "true");
+    vi.stubEnv("DEMO_SESSION_SECRET", "short-secret-under-32-chars");
+    await expect(signDemoRoleToken("admin")).rejects.toThrow();
+    expect(await verifyDemoRoleToken("admin.123.abc")).toBe("guest");
   });
 
   it("blocks future-dated tokens (issuedAt > Date.now())", async () => {
     vi.stubEnv("ENABLE_DEMO_AUTH", "true");
-    vi.stubEnv("DEMO_SESSION_SECRET", "test-secret-key-for-vitest");
+    vi.stubEnv(
+      "DEMO_SESSION_SECRET",
+      "test-secret-key-for-vitest-at-least-32-chars"
+    );
 
     vi.useFakeTimers();
     const futureTime = new Date("2026-12-01T12:00:00Z");
@@ -285,5 +307,98 @@ describe("demo-auth & formatters", () => {
     expect(resolveSiteUrl(new Headers({ host: "localhost:3000" }))).toBe(
       "https://topluluk.ornek.org"
     );
+  });
+
+  it("enforces same-origin and production protocol checks in verifySameOrigin", () => {
+    vi.stubEnv("NODE_ENV", "production");
+
+    // Reject cross-site and same-site Sec-Fetch-Site
+    expect(
+      verifySameOrigin(
+        new Request("https://topluluk.ornek.org/api/test", {
+          headers: {
+            host: "topluluk.ornek.org",
+            origin: "https://topluluk.ornek.org",
+            "sec-fetch-site": "cross-site",
+          },
+        })
+      )
+    ).toBe(false);
+    expect(
+      verifySameOrigin(
+        new Request("https://topluluk.ornek.org/api/test", {
+          headers: {
+            host: "topluluk.ornek.org",
+            origin: "https://topluluk.ornek.org",
+            "sec-fetch-site": "same-site",
+          },
+        })
+      )
+    ).toBe(false);
+
+    // Allow http://127.0.0.1 in production (e.g., local next start / Playwright)
+    expect(
+      verifySameOrigin(
+        new Request("http://127.0.0.1:3177/api/test", {
+          headers: {
+            host: "127.0.0.1:3177",
+            origin: "http://127.0.0.1:3177",
+            "sec-fetch-site": "same-origin",
+          },
+        })
+      )
+    ).toBe(true);
+
+    // Reject http:// on non-localhost in production
+    expect(
+      verifySameOrigin(
+        new Request("http://topluluk.ornek.org/api/test", {
+          headers: {
+            host: "topluluk.ornek.org",
+            origin: "http://topluluk.ornek.org",
+          },
+        })
+      )
+    ).toBe(false);
+
+    // Allow https:// on matching host in production
+    expect(
+      verifySameOrigin(
+        new Request("https://topluluk.ornek.org/api/test", {
+          headers: {
+            host: "topluluk.ornek.org",
+            origin: "https://topluluk.ornek.org",
+            "x-forwarded-proto": "https",
+          },
+        })
+      )
+    ).toBe(true);
+  });
+
+  it("validates and allowlists site_settings JSONB in resolveSiteSettings", () => {
+    const resolved = resolveSiteSettings({
+      id: "default",
+      site_content: {
+        feedingPointsCount: 24,
+        contactEmail: "not-an-email",
+        extraEvilField: "<script>alert(1)</script>",
+      } as never,
+      donation_settings: {
+        ibanNumber: "",
+        donationPlatformUrl: "javascript:alert(1)",
+        bankName: "Ziraat Bankası",
+        onlineDonationPreviewEnabled: true,
+        unexpectedKey: "should-be-stripped",
+      } as never,
+    });
+
+    expect(resolved.siteContent.feedingPointsCount).toBe(24);
+    expect(resolved.siteContent.contactEmail).toBe("euhayvanhaklari@gmail.com");
+    expect("extraEvilField" in resolved.siteContent).toBe(false);
+
+    expect(resolved.donationSettings.bankName).toBe("Ziraat Bankası");
+    expect(resolved.donationSettings.onlineDonationPreviewEnabled).toBe(true);
+    expect(resolved.donationSettings.donationPlatformUrl).toContain("https://");
+    expect("unexpectedKey" in resolved.donationSettings).toBe(false);
   });
 });
